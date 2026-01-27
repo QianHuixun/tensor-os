@@ -1,0 +1,273 @@
+import s3mini from 's3mini';
+import { storageConfig } from '../config/storage-config';
+import {
+  ConfigurationError,
+  type StorageConfig,
+  StorageError,
+  type StorageProvider,
+  UploadError,
+  type UploadFileParams,
+  type UploadFileResult,
+} from '@/src/app/storage/types';
+
+/**
+ * Generate a UUID that works in both browser and Node.js environments
+ */
+function generateUUID(): string {
+  // Try to use browser's crypto.randomUUID() if available (most modern browsers)
+  if (typeof window !== 'undefined' && window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  
+  // Try to use global crypto.randomUUID() if available (Node.js 14.17+ or browser with global crypto)
+  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
+    return (crypto as any).randomUUID();
+  }
+  
+  // Fallback: generate a UUID v4 using crypto.getRandomValues for better randomness
+  const pattern = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
+  let uuid = '';
+  
+  // Use crypto.getRandomValues if available for better randomness
+  if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
+    const randomValues = new Uint8Array(16);
+    window.crypto.getRandomValues(randomValues);
+    
+    uuid = pattern.replace(/[xy]/g, (c, i) => {
+      const r = randomValues[i] % 16;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  } else {
+    // Final fallback: use Math.random (less secure but works everywhere)
+    uuid = pattern.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+  
+  return uuid;
+}
+
+/**
+ * Amazon S3 storage provider implementation using s3mini
+ *
+ * docs:
+ * https://mksaas.com/docs/storage
+ *
+ * This provider works with Amazon S3 and compatible services like Cloudflare R2
+ * using s3mini for better Cloudflare Workers compatibility
+ * https://github.com/good-lly/s3mini
+ * https://developers.cloudflare.com/r2/
+ */
+//S3Provider 类实现了 StorageProvider 接口，表示这是一个存储提供商，专门用于与 S3 存储进行交互。
+export class S3Provider implements StorageProvider {
+//config：存储配置对象，用于提供 S3 连接所需的参数。
+  private config: StorageConfig;
+//s3Client：存储 s3mini 实例，延迟初始化。
+  private s3Client: s3mini | null = null;
+
+//构造函数接受一个 config 参数，如果没有传入，则使用默认的 storageConfig 配置。  
+  constructor(config: StorageConfig = storageConfig) {
+    this.config = config;
+  }
+
+  /**
+   * Get the provider name
+   */
+  public getProviderName(): string {
+    return 'S3';
+  }
+
+  /**
+   * Get the S3 client instance
+   */
+  private getS3Client(): s3mini {
+    if (this.s3Client) {
+      return this.s3Client;
+    }
+
+    const { region, endpoint, accessKeyId, secretAccessKey, bucketName } =
+      this.config;
+
+    if (!region) {
+      throw new ConfigurationError('Storage region is not configured');
+    }
+
+    if (!accessKeyId || !secretAccessKey) {
+      throw new ConfigurationError('Storage credentials are not configured');
+    }
+
+    if (!endpoint) {
+      throw new ConfigurationError('Storage endpoint is required for s3mini');
+    }
+
+    if (!bucketName) {
+      throw new ConfigurationError('Storage bucket name is not configured');
+    }
+
+    // s3mini client configuration
+    // The bucket name needs to be included in the endpoint URL for s3mini
+    const endpointWithBucket = `${endpoint.replace(/\/$/, '')}/${bucketName}`;
+
+    this.s3Client = new s3mini({
+      accessKeyId,
+      secretAccessKey,
+      endpoint: endpointWithBucket,
+      region,
+    });
+
+    return this.s3Client;
+  }
+
+  /**
+   * Generate a unique filename with the original extension
+   */
+//接收原始文件名，生成一个包含 UUID 的唯一文件名，并保留文件的扩展名。
+  private generateUniqueFilename(originalFilename: string): string {
+    const extension = originalFilename.split('.').pop() || '';
+    const uuid = generateUUID();
+    return `${uuid}${extension ? `.${extension}` : ''}`;
+  }
+
+  /**
+   * Upload a file to S3
+   */
+  public async uploadFile(params: UploadFileParams): Promise<UploadFileResult> {
+    try {
+      const { file, filename, contentType, folder } = params;
+      const s3 = this.getS3Client();
+      const { bucketName } = this.config;
+
+      // 如果 filename 包含路径分隔符，说明是完整的相对路径，直接使用
+      // 否则生成唯一文件名
+      let finalFilename: string;
+      if (filename.includes('/')) {
+        // 保留原始路径和文件名
+        finalFilename = filename;
+      } else {
+        // 单个文件，生成唯一文件名
+        finalFilename = this.generateUniqueFilename(filename);
+      }
+      
+      const key = folder ? `${folder}/${finalFilename}` : finalFilename;
+
+      // Convert Blob to Buffer if needed
+      let fileContent: Buffer | string;
+      if (file instanceof Blob) {
+        fileContent = Buffer.from(await file.arrayBuffer());
+      } else {
+        fileContent = file;
+      }
+
+      // Upload the file using s3mini
+      const response = await s3.putObject(key, fileContent, contentType);
+
+      if (!response.ok) {
+        throw new UploadError(`Failed to upload file: ${response.statusText}`);
+      }
+
+      // Generate the URL
+      const { publicUrl, endpoint } = this.config;
+      let url: string;
+
+      if (publicUrl) {
+        // Use custom domain if provided
+        url = `${publicUrl.replace(/\/$/, '')}/${key}`;
+        console.log('uploadFile, public url', url);
+      } else {
+        // For s3mini, we construct the URL manually
+        // Include bucket name in the URL path
+        const baseUrl = endpoint?.replace(/\/$/, '') || '';
+        url = `${baseUrl}/${bucketName}/${key}`;
+        console.log('uploadFile, constructed url', url);
+      }
+
+      return { url, key };
+    } catch (error) {
+      if (error instanceof ConfigurationError) {
+        console.error('uploadFile, configuration error', error);
+        throw error;
+      }
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred during file upload';
+      console.error('uploadFile, error', message);
+      throw new UploadError(message);
+    }
+  }
+
+  /**
+   * Delete a file from S3
+   */
+  public async deleteFile(key: string): Promise<void> {
+    try {
+      const s3 = this.getS3Client();
+
+      const wasDeleted = await s3.deleteObject(key);
+
+      if (!wasDeleted) {
+        console.warn(
+          `File with key ${key} was not found or could not be deleted`
+        );
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred during file deletion';
+      console.error('deleteFile, error', message);
+      throw new StorageError(message);
+    }
+  }
+
+  /**
+   * Get file content from S3 using file URL
+   */
+  public async getFileContent(fileUrl: string): Promise<string> {
+    try {
+      const response = await fetch(fileUrl);
+
+      if (!response.ok) {
+        throw new StorageError(`Failed to get file: ${response.statusText}`);
+      }
+
+      const text = await response.text();
+      return text;
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred while getting file content';
+      console.error('getFileContent, error', message);
+      throw new StorageError(message);
+    }
+  }
+
+  /**
+   * Get file content from S3 using file key (with authentication)
+   */
+  public async getFileContentByKey(fileKey: string): Promise<string> {
+    try {
+      const s3 = this.getS3Client();
+      // 使用类型断言，因为s3mini的类型定义可能不完整
+      const content = await (s3 as any).getObject(fileKey);
+      
+      if (content === null) {
+        throw new StorageError('File content is null');
+      }
+
+      return content;
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred while getting file content';
+      console.error('getFileContentByKey, error', message);
+      throw new StorageError(message);
+    }
+  }
+}
