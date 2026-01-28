@@ -35,3 +35,26 @@ export interface FileItem {
     fileUrl: string
     fileKey: string
 }
+
+export interface Dataset {
+  id: string
+  name: string
+  dataFormat: string
+  latestVersion: string
+  status: "导入完成" | "导入中" | "失败"
+  dataVolume: number
+  updateTime: string
+  createTime: string
+  creator: string
+}
+
+export interface EvaluationTask {
+  id: string
+  name: string
+  description: string
+  status: "运行中" | "已完成" | "失败" | "待运行"
+  modelService: string
+  inferenceMethod: string
+  progress: number
+  createTime: string
+}
