@@ -13,7 +13,7 @@ import {
 } from "@/src/components/ui/dialog"
 import { Button } from "@/src/components/ui/button"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/app/storage/types"
+import { getStorageConfig } from "@/src/app/storage/config/storage-config"
 import ReactMarkdown from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import rehypeRaw from "rehype-raw"
@@ -217,14 +217,8 @@ export default function ModelCardPage() {
     const loadReadmeContent = async (fileKey: string) => {
         setIsLoadingReadme(true)
         try {
-            // 配置 S3 存储（与upload页面保持一致）
-            const storageConfig: StorageConfig = {
-                region: "auto",
-                endpoint: "http://192.168.2.4:9000",
-                accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-                secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-                bucketName: "tensor-os-dev",
-            }
+            // 获取存储配置（从环境变量）
+            const storageConfig = getStorageConfig()
 
             const s3Provider = new S3Provider(storageConfig)
             const content = await s3Provider.getFileContentByKey(fileKey)
@@ -319,14 +313,8 @@ export default function ModelCardPage() {
         
         try {
             // 使用S3Provider通过fileKey获取文件内容（带认证）
-            // 配置 S3 存储（与upload页面保持一致）
-            const storageConfig: StorageConfig = {
-                region: "auto",
-                endpoint: "http://192.168.2.4:9000",
-                accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-                secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-                bucketName: "tensor-os-dev",
-            }
+            // 获取存储配置（从环境变量）
+            const storageConfig = getStorageConfig()
 
             const s3Provider = new S3Provider(storageConfig)
             const content = await s3Provider.getFileContentByKey(fileKey)

@@ -112,3 +112,20 @@ CREATE TABLE version_check_tasks (
   started_at timestamp with time zone DEFAULT now(),
   CONSTRAINT version_check_tasks_pkey PRIMARY KEY (id)
 );
+
+CREATE TABLE model_repo (
+  id text NOT NULL,
+  name text NOT NULL,
+  file_name text NOT NULL,
+  file_size integer NOT NULL DEFAULT 0,
+  file_url text,
+  file_key text,
+  status text NOT NULL DEFAULT '已上传',
+  base_model text NOT NULL DEFAULT '-',
+  source text NOT NULL,
+  upload_type text NOT NULL,
+  upload_mode text,
+  files jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT model_repo_pkey PRIMARY KEY (id)
+);

@@ -264,3 +264,20 @@ export const accountRelations = relations(account, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
+// 模型仓库表定义
+export const modelRepo = pgTable("model_repo", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  fileName: text("file_name").notNull(),
+  fileSize: integer("file_size").notNull().default(0),
+  fileUrl: text("file_url"),
+  fileKey: text("file_key"),
+  status: text("status").notNull().default("已上传"),
+  baseModel: text("base_model").notNull().default("-"),
+  source: text("source").notNull(),
+  uploadType: text("upload_type").notNull(), // "local" | "link"
+  uploadMode: text("upload_mode"), // "file" | "folder"
+  files: jsonb("files"), // 存储文件数组，用于文件夹上传
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

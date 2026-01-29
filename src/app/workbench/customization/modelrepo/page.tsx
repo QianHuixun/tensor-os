@@ -8,7 +8,7 @@ import { Input } from "@/src/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card"
 import OutlinedCard from "@/src/components/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/app/storage/types"
+import { getStorageConfig } from "@/src/app/storage/config/storage-config"
 import { useRouter } from "next/navigation"
 import { Model } from "@/src/types"
 
@@ -16,6 +16,11 @@ export default function ModelRepoPage() {
   const router = useRouter()
   const [showTutorial, setShowTutorial] = useState(true)
   const [models, setModels] = useState<Model[]>([])
+
+  const onHideTutorial = () => {
+    setShowTutorial(false)
+    localStorage.setItem("setShowTutorial", "false")
+  }
   
   useEffect(() => {
     const loadModels = () => {
@@ -75,12 +80,7 @@ export default function ModelRepoPage() {
   // 删除模型
   const handleDeleteModel = async (modelId: string) => {
     try {
-      const storedModels = localStorage.getItem("modelRepo")
-      if (!storedModels) {
-        return
-      }
-
-      const models: Model[] = JSON.parse(storedModels)
+      // 先找到要删除的模型（用于后续删除S3文件）
       const modelToDelete = models.find((model) => model.id === modelId)
 
       if (!modelToDelete) {
@@ -96,14 +96,8 @@ export default function ModelRepoPage() {
       // 如果是本地上传的模型，需要从 S3 删除文件
       if (modelToDelete.uploadType === "local") {
         try {
-          // 配置 S3 存储（与上传时使用相同的配置）
-          const storageConfig: StorageConfig = {
-            region: "auto",
-            endpoint: "http://192.168.2.4:9000",
-            accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-            secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-            bucketName: "tensor-os-dev",
-          }
+          // 获取存储配置（从环境变量）
+          const storageConfig = getStorageConfig()
 
           // 创建 S3Provider 实例
           const s3Provider = new S3Provider(storageConfig)
@@ -163,9 +157,9 @@ export default function ModelRepoPage() {
             <h1 className="text-3xl font-bold">模型仓库</h1>
            
           </div>
-          {showTutorial && (
+          {showTutorial && localStorage.getItem("setShowTutorial") !== "false" && (
             <button
-              onClick={() => setShowTutorial(false)}
+              onClick={() => onHideTutorial()}
               className="text-sm text-blue-600 hover:underline"
             >
               收起教程
@@ -179,7 +173,7 @@ export default function ModelRepoPage() {
       </div>
 
   
-      {showTutorial && (
+      {showTutorial && localStorage.getItem("setShowTutorial") !== "false" &&(
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader>

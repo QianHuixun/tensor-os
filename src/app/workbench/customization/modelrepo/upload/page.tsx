@@ -13,7 +13,7 @@ import {
 } from "@/src/components/ui/field"
 import { Card, CardContent } from "@/src/components/ui/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/app/storage/types"
+import { getStorageConfig } from "@/src/app/storage/config/storage-config"
 
 export default function ModelUploadPage() {
   const router = useRouter()
@@ -160,14 +160,8 @@ export default function ModelUploadPage() {
     try {
       // 为每个文件创建一个模型条目
       if (uploadType === "local" && files.length > 0) {
-        // 配置 S3 存储
-        const storageConfig: StorageConfig = {
-          region: "auto",
-          endpoint: "http://192.168.2.4:9000",
-          accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-          secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-          bucketName: "tensor-os-dev",
-        }
+        // 获取存储配置（从环境变量）
+        const storageConfig = getStorageConfig()
 
         // 创建 S3Provider 实例
         const s3Provider = new S3Provider(storageConfig)
@@ -244,7 +238,7 @@ export default function ModelUploadPage() {
           )
         }
       } else if (uploadType === "link" && publicLink) {
-        // 公共链接上传
+        // 公共链接匹配
         const newModel = {
           id: `model-${Date.now()}`,
           name: modelName,
@@ -342,7 +336,7 @@ export default function ModelUploadPage() {
                     className="flex-1"
                   >
                     <Link2 className="h-4 w-4 mr-2" />
-                    公共链接上传
+                    公共链接匹配
                   </Button>
                 </div>
 
@@ -415,7 +409,7 @@ export default function ModelUploadPage() {
                   </div>
                 )}
 
-                {/* 公共链接上传区域 */}
+                {/* 公共链接匹配区域 */}
                 {uploadType === "link" && (
                   <div className="space-y-2">
                     <Input
@@ -437,7 +431,6 @@ export default function ModelUploadPage() {
 
       {/* 底部确认区域 */}
       <div className="space-y-4">
-        {/* 同意条款和操作按钮 */}
         <div className="flex items-center justify-between gap-4">
           <label className="flex items-center gap-2 cursor-pointer">
           </label>
