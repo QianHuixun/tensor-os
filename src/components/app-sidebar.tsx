@@ -28,6 +28,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/src/components/ui/sidebar"
+import { Tenali_Ramakrishna } from "next/font/google"
+import { IcBaselineCoPresent } from "@/src/components/icon/IcBaselineCoPresent"
 
 // This is sample data.
 const data = {
@@ -43,6 +45,27 @@ const data = {
           icon: FileQuestion,
         },
       ],
+    },
+    {
+      title: "数据准备",
+      url:"#",
+      items: [
+        {
+          title:"数据标注",
+          url:"/workbench/dataprepara/data-labeling",
+          icon: FileText,
+        },
+        {
+          title:"数据处理",
+          url:"/workbench/dataprepara/data-process",
+          icon: FileText,
+        },
+        {
+          title:"标注团队",
+          url: "/workbench/dataprepara/labeling-team",
+          icon: IcBaselineCoPresent,
+        },
+      ]
     },
     {
       title: "模型推理",

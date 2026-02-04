@@ -13,88 +13,38 @@ import {
 } from "@/src/components/ui/field"
 import { Card, CardContent } from "@/src/components/ui/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import { getStorageConfig } from "@/src/app/storage/config/storage-config"
+import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
+import { useDrag } from "@/src/app/hooks/useDrag"
+import { formatFileSize } from "@/src/utils/formatfilesize"
 
 export default function ModelUploadPage() {
   const router = useRouter()
   const [modelName, setModelName] = useState("")
   const [uploadType, setUploadType] = useState<"local" | "link" | null>(null)
   const [publicLink, setPublicLink] = useState("")
-  const [files, setFiles] = useState<File[]>([])
-  const [isDragging, setIsDragging] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [showProgressDialog, setShowProgressDialog] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [currentFile, setCurrentFile] = useState("")
   const [uploadedCount, setUploadedCount] = useState(0)
-  const folderInputRef = useRef<HTMLInputElement>(null)
 
-  // 处理文件选择
-  const handleFileSelect = useCallback((selectedFiles: FileList | null) => {
-    if (!selectedFiles || selectedFiles.length === 0) return
-    
-    const newFiles = Array.from(selectedFiles)
-    setFiles((prev) => [...prev, ...newFiles])
-  }, [])
-
-  // 点击上传区域
-  const handleClick = () => {
-    folderInputRef.current?.click()
-  }
-
-  // 文件夹输入变化
-  const handleFolderInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    handleFileSelect(e.target.files)
-    // 重置input，允许重复选择同一文件夹
-    if (folderInputRef.current) {
-      folderInputRef.current.value = ""
-    }
-  }
-
-  // 拖拽进入
-  const handleDragEnter = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setIsDragging(true)
-  }
-
-  // 拖拽离开
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setIsDragging(false)
-  }
-
-  // 拖拽悬停
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
-  // 拖拽放下
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setIsDragging(false)
-    
-    const droppedFiles = e.dataTransfer.files
-    handleFileSelect(droppedFiles)
-  }
-
-  // 格式化文件大小
-  const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return "0 Bytes"
-    const k = 1024
-    const sizes = ["Bytes", "KB", "MB", "GB"]
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + " " + sizes[i]
-  }
+  const {
+    isDragging,
+    fileInputRef,
+    selectedFiles,
+    handleDragEnter,
+    handleDragLeave,
+    handleDragOver,
+    handleDrop,
+    handleClick,
+    handleFolderInputChange,
+  } =useDrag()
 
   // 从文件列表中提取文件夹信息（只显示根文件夹）
   const getFolders = () => {
     const folderMap = new Map<string, { path: string; fileCount: number; totalSize: number }>()
     
-    files.forEach((file) => {
+    selectedFiles.forEach((file) => {
       const relativePath = (file as any).webkitRelativePath || file.name
       
       if (relativePath.includes('/')) {
@@ -139,7 +89,7 @@ export default function ModelUploadPage() {
       return
     }
 
-    if (uploadType === "local" && files.length === 0) {
+    if (uploadType === "local" && selectedFiles.length === 0) {
       alert("请选择要上传的文件")
       return
     }
@@ -147,6 +97,18 @@ export default function ModelUploadPage() {
     if (uploadType === "link" && !publicLink.trim()) {
       alert("请输入公共链接地址")
       return
+    }
+
+    // 处理公共链接：如果没有 .git 后缀，自动添加
+    let processedPublicLink = publicLink.trim()
+    if (uploadType === "link" && processedPublicLink) {
+      // 移除末尾的斜杠（如果有）
+      processedPublicLink = processedPublicLink.replace(/\/$/, '')
+      // 如果没有 .git 后缀，添加它
+      if (!processedPublicLink.endsWith('.git')) {
+        processedPublicLink = processedPublicLink + '.git'
+        console.log(processedPublicLink)
+      }
     }
 
     // 设置上传状态
@@ -159,7 +121,7 @@ export default function ModelUploadPage() {
 
     try {
       // 为每个文件创建一个模型条目
-      if (uploadType === "local" && files.length > 0) {
+      if (uploadType === "local" && selectedFiles.length > 0) {
         // 获取存储配置（从环境变量）
         const storageConfig = getStorageConfig()
 
@@ -167,7 +129,7 @@ export default function ModelUploadPage() {
         const s3Provider = new S3Provider(storageConfig)
 
         // 文件夹上传：将所有文件作为一个模型条目
-        if (files.length > 0) {
+        if (selectedFiles.length > 0) {
           // 显示进度弹窗
           setShowProgressDialog(true)
           setUploadProgress(0)
@@ -175,10 +137,10 @@ export default function ModelUploadPage() {
           
           // 上传所有文件并保留文件夹结构
           const uploadedFiles = []
-          const totalFiles = files.length
+          const totalFiles = selectedFiles.length
           
-          for (let i = 0; i < files.length; i++) {
-            const file = files[i]
+          for (let i = 0; i < selectedFiles.length; i++) {
+            const file = selectedFiles[i]
             // 更新当前上传的文件名
             setCurrentFile(file.name)
             
@@ -219,7 +181,7 @@ export default function ModelUploadPage() {
           const newModel = {
             id: `model-${Date.now()}`,
             name: modelName,
-            fileName: files[0].name, // 主文件名
+            fileName: selectedFiles[0].name, // 主文件名
             fileSize: totalSize,
             fileUrl: uploadedFiles[0]?.fileUrl,
             fileKey: uploadedFiles[0]?.fileKey, // 主文件的 key，用于构建文件树
@@ -237,25 +199,166 @@ export default function ModelUploadPage() {
             JSON.stringify([...existingModels, newModel])
           )
         }
-      } else if (uploadType === "link" && publicLink) {
-        // 公共链接匹配
+      } else if (uploadType === "link" && processedPublicLink) {
+        // 公共链接匹配：创建 Gitea 仓库并上传文件
+        setShowProgressDialog(true)
+        setUploadProgress(0)
+        setCurrentFile("正在创建 Gitea 仓库...")
+
+        try {
+          // 导入 Gitea 服务
+          const { giteaService } = await import("@/src/services/gitea")
+
+          // 检查是否是 Git 仓库链接
+          const isGitRepo = processedPublicLink.endsWith('.git') || processedPublicLink.includes('/.git')
+          
+          if (isGitRepo) {
+            // Git 仓库：使用迁移 API
+            setUploadProgress(10)
+            setCurrentFile("正在迁移 Git 仓库到 Gitea...")
+            
+            const result = await giteaService.createRepositoryWithFiles(
+              modelName.toLowerCase().replace(/\s+/g, "-"), // 仓库名称：转换为小写并替换空格
+              `模型仓库: ${modelName}`, // 描述
+              [processedPublicLink], // Git 仓库链接
+              {
+                private: false,
+                branch: "main",
+              },
+              (current, total) => {
+                // 迁移进度（迁移操作是异步的，这里只是显示状态）
+                setUploadProgress(30 + Math.round((current / total) * 70))
+                setCurrentFile(`正在迁移仓库... ${current}/${total}`)
+              }
+            )
+            
+            setUploadProgress(100)
+            setCurrentFile("迁移完成")
+            
+            // 保存模型信息
+            const newModel = {
+              id: `model-${Date.now()}`,
+              name: modelName,
+              fileName: result.repository.name,
+              fileSize: result.repository.size || 0,
+              fileUrl: result.repository.html_url, // Gitea 仓库 URL
+              fileKey: result.repository.clone_url, // Git 克隆地址
+              status: "已迁移",
+              baseModel: "-",
+              source: "公共链接",
+              uploadType: "link",
+              createdAt: new Date().toISOString(),
+              // 保存 Gitea 仓库信息
+              giteaRepo: {
+                owner: result.repository.owner.username,
+                repo: result.repository.name,
+                htmlUrl: result.repository.html_url,
+                cloneUrl: result.repository.clone_url,
+              },
+            }
+
+            localStorage.setItem(
+              "modelRepo",
+              JSON.stringify([...existingModels, newModel])
+            )
+
+            // 触发更新事件
+            window.dispatchEvent(new Event("modelRepoUpdated"))
+
+            // 延迟关闭进度弹窗并跳转
+            setTimeout(() => {
+              setShowProgressDialog(false)
+              router.push("/workbench/customization/modelrepo")
+            }, 500)
+            
+            return
+          }
+
+          // 文件链接：创建仓库并上传文件
+          setUploadProgress(10)
+          setCurrentFile("正在创建 Gitea 仓库...")
+
+          const result = await giteaService.createRepositoryWithFiles(
+            modelName.toLowerCase().replace(/\s+/g, "-"), // 仓库名称：转换为小写并替换空格
+            `模型仓库: ${modelName}`, // 描述
+            [processedPublicLink], // 公共链接数组
+            {
+              private: false,
+              branch: "main",
+            },
+            (current, total) => {
+              // 进度回调：10% (创建仓库) + 90% (上传文件)
+              const progress = 10 + Math.round((current / total) * 90)
+              setUploadProgress(progress)
+              setCurrentFile(`正在上传文件 ${current}/${total}...`)
+            }
+          )
+
+          setUploadProgress(100)
+          setCurrentFile("上传完成")
+
+          // 保存模型信息
         const newModel = {
           id: `model-${Date.now()}`,
           name: modelName,
-          fileName: publicLink,
-          fileSize: 0,
-          fileUrl: publicLink, // 公共链接直接作为 URL
+            fileName: result.uploadedFiles[0]?.path || processedPublicLink,
+            fileSize: result.uploadedFiles[0]?.size || 0,
+            fileUrl: result.repository.html_url, // Gitea 仓库 URL
+            fileKey: result.repository.clone_url, // Git 克隆地址
           status: "已上传",
           baseModel: "-",
           source: "公共链接",
           uploadType: "link",
           createdAt: new Date().toISOString(),
+            // 保存 Gitea 仓库信息
+            giteaRepo: {
+              owner: result.repository.owner.username,
+              repo: result.repository.name,
+              htmlUrl: result.repository.html_url,
+              cloneUrl: result.repository.clone_url,
+            },
         }
 
         localStorage.setItem(
           "modelRepo",
           JSON.stringify([...existingModels, newModel])
         )
+
+          console.log("Gitea 仓库创建成功:", result.repository)
+          console.log("上传的文件:", result.uploadedFiles)
+        } catch (error) {
+          console.error("创建 Gitea 仓库失败:", error)
+          setShowProgressDialog(false)
+          
+          // 提供更详细的错误信息
+          let errorMessage = "创建 Gitea 仓库失败\n\n"
+          
+          if (error instanceof Error) {
+            errorMessage += `错误: ${error.message}\n\n`
+            
+            // 如果是配置错误，提供更详细的说明
+            if (error.message.includes("未配置") || error.message.includes("404")) {
+              errorMessage += "配置检查：\n"
+              errorMessage += "1. 请确保在 .env.local 文件中配置了以下环境变量：\n"
+              errorMessage += "   NEXT_PUBLIC_GITEA_API_URL=https://your-gitea-server.com\n"
+              errorMessage += "   NEXT_PUBLIC_GIT_TOKEN=your-access-token\n\n"
+              errorMessage += "2. 配置后请重启开发服务器\n"
+              errorMessage += "3. 确保 Gitea 服务器地址正确（不包含 /api/v1 路径）\n"
+            } else {
+              errorMessage += "请检查：\n"
+              errorMessage += "1. Gitea 服务器地址配置是否正确\n"
+              errorMessage += "2. Access Token 是否有效\n"
+              errorMessage += "3. 公共链接是否可访问\n"
+              errorMessage += "4. 网络连接是否正常\n"
+            }
+          } else {
+            errorMessage += "未知错误，请查看控制台获取详细信息"
+          }
+          
+          alert(errorMessage)
+          setIsUploading(false)
+          return
+        }
       }
 
       // 触发自定义事件，通知模型仓库页面更新
@@ -345,7 +448,7 @@ export default function ModelUploadPage() {
                   <div className="space-y-3">
                     {/* 隐藏的文件夹输入 */}
                     <input
-                      ref={folderInputRef}
+                      ref={fileInputRef}
                       type="file"
                       {...({ webkitdirectory: "" } as any)}
                       multiple
@@ -379,7 +482,7 @@ export default function ModelUploadPage() {
                     </div>
 
                     {/* 已选择的文件夹列表 */}
-                    {files.length > 0 && (
+                    {selectedFiles.length > 0 && (
                       <div className="space-y-2 py-3">
                         <p className="text-sm text-gray-600 font-medium">
                           已选择文件夹 ({getFolders().length})
@@ -478,7 +581,7 @@ export default function ModelUploadPage() {
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>{uploadProgress}%</span>
-                  <span>{uploadedCount} / {files.length} 个文件</span>
+                  <span>{uploadedCount} / {selectedFiles.length} 个文件</span>
                 </div>
               </div>
               

@@ -8,9 +8,10 @@ import { Input } from "@/src/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card"
 import OutlinedCard from "@/src/components/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import { getStorageConfig } from "@/src/app/storage/config/storage-config"
+import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useRouter } from "next/navigation"
 import { Model } from "@/src/types"
+import { formatDateTime_year_month_day } from "@/src/utils/formatdatetime"
 
 export default function ModelRepoPage() {
   const router = useRouter()
@@ -58,19 +59,6 @@ export default function ModelRepoPage() {
       window.removeEventListener("focus", loadModels)
     }
   }, [])
-
-  // 格式化日期时间
-  const formatDateTime = (dateString: string): string => {
-    try {
-      const date = new Date(dateString)
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      return `${year}-${month}-${day}`
-    } catch (error) {
-      return new Date().toISOString().split('T')[0]
-    }
-  }
 
   // 点击模型卡片跳转到详情页
   const handleClickModel = (modelId: string) => {
@@ -128,6 +116,27 @@ export default function ModelRepoPage() {
           console.error("删除 S3 文件失败:", s3Error)
           // 即使 S3 删除失败，模型记录已经从 UI 中移除了
           // 可以选择是否提示用户
+        }
+      }
+
+      // 如果是公共链接匹配的模型，需要从 Gitea 删除仓库
+      if (modelToDelete.uploadType === "link" && (modelToDelete as any).giteaRepo) {
+        try {
+          // 导入 Gitea 服务
+          const { giteaService } = await import("@/src/services/gitea")
+          
+          const giteaRepo = (modelToDelete as any).giteaRepo
+          if (giteaRepo.owner && giteaRepo.repo) {
+            await giteaService.deleteRepository(giteaRepo.owner, giteaRepo.repo)
+            console.log("✓ Gitea 仓库删除成功:", `${giteaRepo.owner}/${giteaRepo.repo}`)
+          }
+        } catch (giteaError) {
+          console.error("删除 Gitea 仓库失败:", giteaError)
+          // 即使 Gitea 删除失败，模型记录已经从 UI 中移除了
+          // 可以选择是否提示用户
+          if (giteaError instanceof Error) {
+            console.error("错误详情:", giteaError.message)
+          }
         }
       }
 
@@ -279,7 +288,7 @@ export default function ModelRepoPage() {
             <OutlinedCard
               key={model.id}
               modelName={model.name}
-              createTime={formatDateTime(model.createdAt)}
+              createTime={formatDateTime_year_month_day(model.createdAt)}
               onDelete={() => handleDeleteModel(model.id)}
               onClick={() => handleClickModel(model.id)}
             />

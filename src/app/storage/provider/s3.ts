@@ -1,5 +1,5 @@
 import s3mini from 's3mini';
-import { storageConfig } from '../config/storage-config';
+import { storageConfig } from '../config/storageconfig';
 import {
   ConfigurationError,
   type StorageConfig,
@@ -206,20 +206,22 @@ export class S3Provider implements StorageProvider {
   public async deleteFile(key: string): Promise<void> {
     try {
       const s3 = this.getS3Client();
-
       const wasDeleted = await s3.deleteObject(key);
 
       if (!wasDeleted) {
-        console.warn(
-          `File with key ${key} was not found or could not be deleted`
-        );
+        const errorMsg = `File with key ${key} was not found or could not be deleted`;
+        throw new StorageError(errorMsg);
       }
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : 'Unknown error occurred during file deletion';
-      console.error('deleteFile, error', message);
+      console.error('deleteFile, error:', message);
+      console.error('deleteFile, key:', key);
+      if (error instanceof Error && error.stack) {
+        console.error('deleteFile, stack:', error.stack);
+      }
       throw new StorageError(message);
     }
   }

@@ -18,6 +18,12 @@ export interface Model {
       fileKey: string
     }>
     createdAt: string
+    giteaRepo?: {
+      owner: string
+      repo: string
+      htmlUrl: string
+      cloneUrl: string
+  }
   }
 
 export interface FileNode {
@@ -41,11 +47,25 @@ export interface Dataset {
   name: string
   dataFormat: string
   latestVersion: string
-  status: "导入完成" | "导入中" | "失败"
   dataVolume: number
   updateTime: string
   createTime: string
   creator: string
+  description: string
+  files?: Array<{
+    fileName: string
+    filePath: string
+    fileSize: number
+    fileUrl: string
+    fileKey: string
+  }>
+  uploadType?: "local" | "link"
+  giteaRepo?: {
+    owner: string
+    repo: string
+    htmlUrl: string
+    cloneUrl: string
+  }
 }
 
 export interface EvaluationTask {
@@ -57,4 +77,20 @@ export interface EvaluationTask {
   inferenceMethod: string
   progress: number
   createTime: string
+}
+
+export interface DatasetVersion {
+  datasetId: string
+  version: string
+  description: string
+  files?: FileItem[]
+  uploadType: "local" | "link"
+  createTime: string
+  updateTime?: string
+  giteaRepo?: {
+    owner: string
+    repo: string
+    htmlUrl: string
+    cloneUrl: string
+  }
 }

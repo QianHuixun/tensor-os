@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useParams } from "next/navigation"
 import SimpleCard from "@/src/components/simple-card"
-import { Folder, File, ChevronRight, ChevronDown, Code, Image, Archive, FileText, Info, Loader2 } from "lucide-react"
+import { Folder, File, ChevronRight, ChevronDown, Code, Image, Archive, FileText, Info, Loader2, ChevronDown as ChevronDownIcon, GitBranch, GitCommit } from "lucide-react"
 import {
     Dialog,
     DialogContent,
@@ -13,35 +13,15 @@ import {
 } from "@/src/components/ui/dialog"
 import { Button } from "@/src/components/ui/button"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import { getStorageConfig } from "@/src/app/storage/config/storage-config"
+import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import ReactMarkdown from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import rehypeRaw from "rehype-raw"
-import { FileNode, FileItem } from "@/src/types"
+import { FileNode, FileItem, Model } from "@/src/types"
 
 type TabType = "introduction" | "files"
 
-interface Model {
-    id: string
-    name: string
-    fileName: string
-    fileSize: number
-    fileUrl?: string
-    fileKey?: string
-    status: string
-    baseModel: string
-    source: string
-    uploadType: string
-    uploadMode?: "file" | "folder"
-    files?: Array<{
-        fileName: string
-        filePath: string
-        fileSize: number
-        fileUrl: string
-        fileKey: string
-    }>
-    createdAt: string
-}
+
 
 
 export default function ModelCardPage() {
@@ -59,6 +39,20 @@ export default function ModelCardPage() {
     const [contentError, setContentError] = useState<string | null>(null)
     const [readmeContent, setReadmeContent] = useState<string | null>(null)
     const [isLoadingReadme, setIsLoadingReadme] = useState(false)
+    
+    // Gitea 相关状态
+    const [branches, setBranches] = useState<Array<{ name: string }>>([])
+    const [selectedBranch, setSelectedBranch] = useState<string>("main")
+    const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false)
+    const [commitCount, setCommitCount] = useState<number>(0)
+    const [isLoadingCommits, setIsLoadingCommits] = useState(false)
+    const [commits, setCommits] = useState<Array<{
+        id: string
+        message: string
+        author: { name: string; username: string; date: string }
+        timestamp: string
+    }>>([])
+    const [isCommitsDialogOpen, setIsCommitsDialogOpen] = useState(false)
 
     // 构建文件树结构
     const buildFileTree = (modelData: Model) => {
@@ -214,15 +208,41 @@ export default function ModelCardPage() {
 
 
     // 加载README.md文件内容
-    const loadReadmeContent = async (fileKey: string) => {
+    const loadReadmeContent = async (fileKey: string, modelData: Model) => {
         setIsLoadingReadme(true)
         try {
-            // 获取存储配置（从环境变量）
-            const storageConfig = getStorageConfig()
-
-            const s3Provider = new S3Provider(storageConfig)
-            const content = await s3Provider.getFileContentByKey(fileKey)
-            setReadmeContent(content)
+            // 如果是公共链接匹配的模型，从 Gitea 读取
+            if (modelData.uploadType === "link" && modelData.giteaRepo) {
+                const { giteaService } = await import("@/src/services/gitea")
+                try {
+                    // 尝试读取 README.md
+                    const content = await giteaService.getFileContent(
+                        modelData.giteaRepo.owner,
+                        modelData.giteaRepo.repo,
+                        "README.md"
+                    )
+                    setReadmeContent(content)
+                } catch (error) {
+                    // 如果 README.md 不存在，尝试 README
+                    try {
+                        const content = await giteaService.getFileContent(
+                            modelData.giteaRepo.owner,
+                            modelData.giteaRepo.repo,
+                            "README"
+                        )
+                        setReadmeContent(content)
+                    } catch {
+                        console.error("Failed to load README from Gitea:", error)
+                        setReadmeContent(null)
+                    }
+                }
+            } else {
+                // 本地上传的模型，从 S3 读取
+                const storageConfig = getStorageConfig()
+                const s3Provider = new S3Provider(storageConfig)
+                const content = await s3Provider.getFileContentByKey(fileKey)
+                setReadmeContent(content)
+            }
         } catch (error) {
             console.error("Failed to load README content:", error)
             setReadmeContent(null)
@@ -231,38 +251,162 @@ export default function ModelCardPage() {
         }
     }
 
+    // 从 Gitea 加载文件列表
+    const loadFilesFromGitea = async (owner: string, repo: string, branch?: string) => {
+        try {
+            const branchToUse = branch || selectedBranch
+            console.log("加载 Gitea 文件列表:", { owner, repo, branch: branchToUse })
+            const { giteaService } = await import("@/src/services/gitea")
+            const files = await giteaService.getRepositoryFiles(owner, repo, branchToUse)
+            console.log("获取到的文件列表:", files.length, "个文件")
+            setFileList(files)
+            
+            // 构建文件树
+            const tree: FileNode[] = []
+            const pathMap = new Map<string, FileNode>()
+            
+            files.forEach(file => {
+                const pathParts = file.filePath.split('/')
+                let currentPath = ''
+                
+                pathParts.forEach((part, index) => {
+                    const isFile = index === pathParts.length - 1
+                    currentPath = currentPath ? `${currentPath}/${part}` : part
+                    
+                    if (!pathMap.has(currentPath)) {
+                        const parentPath = currentPath.substring(0, currentPath.lastIndexOf('/'))
+                        const parentNode = parentPath ? pathMap.get(parentPath) : null
+                        const targetLevel = parentNode ? parentNode.children! : tree
+                        
+                        const node: FileNode = {
+                            name: part,
+                            path: currentPath,
+                            type: isFile ? "file" : "folder",
+                            size: isFile ? file.fileSize : undefined,
+                            children: isFile ? undefined : []
+                        }
+                        
+                        targetLevel.push(node)
+                        pathMap.set(currentPath, node)
+                    }
+                })
+            })
+            
+            setFileTree(tree)
+            
+            // 默认展开所有文件夹
+            const allFolders = new Set<string>()
+            const collectFolders = (nodes: FileNode[]) => {
+                nodes.forEach(node => {
+                    if (node.type === "folder" && node.children) {
+                        allFolders.add(node.path)
+                        collectFolders(node.children)
+                    }
+                })
+            }
+            collectFolders(tree)
+            setExpandedFolders(allFolders)
+        } catch (error) {
+            console.error("Failed to load files from Gitea:", error)
+            setFileList([])
+            setFileTree([])
+        }
+    }
+
     // 加载模型数据
     useEffect(() => {
-        const storedModels = localStorage.getItem("modelRepo")
-        if (storedModels) {
-            try {
-                const models: Model[] = JSON.parse(storedModels)
-                const foundModel = models.find((m) => m.id === modelId)
-                if (foundModel) {
-                    setModel(foundModel)
-                    // 构建文件树结构
-                    buildFileTree(foundModel)
-                    // 获取文件列表
-                    const files = getFileList(foundModel)
-                    setFileList(files)
-                    
-                    // 查找README.md文件（不区分大小写）
-                    const readmeFile = files.find(file => {
-                        const fileName = file.fileName.toLowerCase()
-                        return fileName === 'readme.md' || 
-                               fileName.endsWith('/readme.md') ||
-                               fileName === 'readme' ||
-                               fileName.endsWith('/readme')
-                    })
-                    
-                    if (readmeFile) {
-                        loadReadmeContent(readmeFile.fileKey)
+        const loadModelData = async () => {
+            const storedModels = localStorage.getItem("modelRepo")
+            if (storedModels) {
+                try {
+                    const models: Model[] = JSON.parse(storedModels)
+                    const foundModel = models.find((m) => m.id === modelId)
+                    if (foundModel) {
+                        setModel(foundModel)
+                        
+                        // 如果是公共链接匹配的模型，从 Gitea 读取文件
+                        if (foundModel.uploadType === "link" && foundModel.giteaRepo) {
+                            // 加载分支列表
+                            const { giteaService } = await import("@/src/services/gitea")
+                            try {
+                                const branchList = await giteaService.getBranches(
+                                    foundModel.giteaRepo.owner,
+                                    foundModel.giteaRepo.repo
+                                )
+                                setBranches(branchList.map(b => ({ name: b.name })))
+                                
+                                // 设置默认分支（优先使用 main，否则使用第一个分支）
+                                const defaultBranch = branchList.find(b => b.name === "main")?.name || branchList[0]?.name || "main"
+                                setSelectedBranch(defaultBranch)
+                                
+                                // 加载提交总数
+                                const count = await giteaService.getCommitCount(
+                                    foundModel.giteaRepo.owner,
+                                    foundModel.giteaRepo.repo,
+                                    defaultBranch
+                                )
+                                setCommitCount(count)
+                                
+                                // 使用 defaultBranch 加载文件（因为 setSelectedBranch 是异步的）
+                                await loadFilesFromGitea(foundModel.giteaRepo.owner, foundModel.giteaRepo.repo, defaultBranch)
+                            } catch (error) {
+                                console.error("加载分支列表失败:", error)
+                                // 使用默认分支
+                                const fallbackBranch = "main"
+                                setSelectedBranch(fallbackBranch)
+                                await loadFilesFromGitea(foundModel.giteaRepo.owner, foundModel.giteaRepo.repo, fallbackBranch)
+                            }
+                            
+                            // 尝试加载 README.md
+                            try {
+                                const { giteaService } = await import("@/src/services/gitea")
+                                const content = await giteaService.getFileContent(
+                                    foundModel.giteaRepo.owner,
+                                    foundModel.giteaRepo.repo,
+                                    "README.md"
+                                )
+                                setReadmeContent(content)
+                            } catch {
+                                // 如果 README.md 不存在，尝试 README
+                                try {
+                                    const { giteaService } = await import("@/src/services/gitea")
+                                    const content = await giteaService.getFileContent(
+                                        foundModel.giteaRepo.owner,
+                                        foundModel.giteaRepo.repo,
+                                        "README"
+                                    )
+                                    setReadmeContent(content)
+                                } catch {
+                                    // README 不存在，保持 null
+                                }
+                            }
+                        } else {
+                            // 本地上传的模型，使用原有逻辑
+                            buildFileTree(foundModel)
+                            const files = getFileList(foundModel)
+                            setFileList(files)
+                            
+                            // 查找README.md文件（不区分大小写）
+                            const readmeFile = files.find(file => {
+                                const fileName = file.fileName.toLowerCase()
+                                return fileName === 'readme.md' || 
+                                       fileName.endsWith('/readme.md') ||
+                                       fileName === 'readme' ||
+                                       fileName.endsWith('/readme')
+                            })
+                            
+                            if (readmeFile) {
+                                loadReadmeContent(readmeFile.fileKey, foundModel)
+                            }
+                        }
                     }
+                } catch (error) {
+                    console.error("Failed to parse models:", error)
                 }
-            } catch (error) {
-                console.error("Failed to parse models:", error)
             }
         }
+        
+        loadModelData()
     }, [modelId])
 
     // 切换文件夹展开/收起
@@ -285,6 +429,29 @@ export default function ModelCardPage() {
         const sizes = ["Bytes", "KB", "MB", "GB"]
         const i = Math.floor(Math.log(bytes) / Math.log(k))
         return Math.round(bytes / Math.pow(k, i) * 100) / 100 + " " + sizes[i]
+    }
+
+    // 格式化提交时间
+    const formatCommitTime = (timestamp: string) => {
+        try {
+            const date = new Date(timestamp)
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            })
+        } catch {
+            return timestamp
+        }
+    }
+
+    // 截断提交信息
+    const truncateCommitMessage = (message: string, maxLength: number = 100) => {
+        if (message.length <= maxLength) return message
+        return message.substring(0, maxLength) + "..."
     }
 
     // 打开文件详情对话框
@@ -312,13 +479,22 @@ export default function ModelCardPage() {
         setContentError(null)
         
         try {
-            // 使用S3Provider通过fileKey获取文件内容（带认证）
-            // 获取存储配置（从环境变量）
-            const storageConfig = getStorageConfig()
-
-            const s3Provider = new S3Provider(storageConfig)
-            const content = await s3Provider.getFileContentByKey(fileKey)
-            setFileContent(content)
+            // 如果是公共链接匹配的模型，从 Gitea 读取
+            if (model && model.uploadType === "link" && model.giteaRepo) {
+                const { giteaService } = await import("@/src/services/gitea")
+                const content = await giteaService.getFileContent(
+                    model.giteaRepo.owner,
+                    model.giteaRepo.repo,
+                    fileKey // fileKey 在 Gitea 模式下就是文件路径
+                )
+                setFileContent(content)
+            } else {
+                // 本地上传的模型，从 S3 读取
+                const storageConfig = getStorageConfig()
+                const s3Provider = new S3Provider(storageConfig)
+                const content = await s3Provider.getFileContentByKey(fileKey)
+                setFileContent(content)
+            }
         } catch (error) {
             console.error("Failed to load file content:", error)
             const errorMessage = error instanceof Error ? error.message : "加载文件内容失败"
@@ -328,6 +504,8 @@ export default function ModelCardPage() {
                 setContentError('无法读取文件：权限不足，请检查文件访问权限')
             } else if (errorMessage.includes('CORS') || errorMessage.includes('Failed to fetch')) {
                 setContentError('无法读取文件：可能是跨域问题或文件不可访问')
+            } else if (errorMessage.includes('目录')) {
+                setContentError('无法读取文件：选择的路径是一个目录，不是文件')
             }
         } finally {
             setIsLoadingContent(false)
@@ -371,6 +549,121 @@ export default function ModelCardPage() {
         }
         
         return false
+    }
+
+    // 加载提交记录
+    const loadCommits = async () => {
+        if (!model || !model.giteaRepo) return
+        
+        setIsLoadingCommits(true)
+        try {
+            const { giteaService } = await import("@/src/services/gitea")
+            console.log("加载提交记录:", {
+                owner: model.giteaRepo.owner,
+                repo: model.giteaRepo.repo,
+                branch: selectedBranch
+            })
+            
+            const commitList = await giteaService.getCommitHistory(
+                model.giteaRepo.owner,
+                model.giteaRepo.repo,
+                selectedBranch,
+                1,
+                100
+            )
+            
+            console.log("获取到的提交记录:", commitList)
+            
+            if (!Array.isArray(commitList)) {
+                console.error("提交记录不是数组:", commitList)
+                setCommits([])
+                return
+            }
+            
+            const formattedCommits = commitList.map((commit: any) => {
+                // 处理不同的数据结构
+                const author = commit.author || commit.committer || {}
+                return {
+                    id: commit.id || commit.sha || "",
+                    message: commit.message || commit.commit?.message || "",
+                    author: {
+                        name: author.name || commit.commit?.author?.name || "未知",
+                        username: author.username || commit.commit?.author?.username || author.login || "未知",
+                        date: author.date || commit.commit?.author?.date || commit.timestamp || ""
+                    },
+                    timestamp: commit.timestamp || commit.commit?.author?.date || new Date().toISOString()
+                }
+            })
+            
+            console.log("格式化后的提交记录:", formattedCommits)
+            setCommits(formattedCommits)
+        } catch (error) {
+            console.error("加载提交记录失败:", error)
+            if (error instanceof Error) {
+                console.error("错误详情:", error.message)
+                console.error("错误堆栈:", error.stack)
+            }
+            setCommits([])
+        } finally {
+            setIsLoadingCommits(false)
+        }
+    }
+
+    // 切换分支
+    const handleBranchChange = async (branch: string) => {
+        setSelectedBranch(branch)
+        setIsBranchDropdownOpen(false)
+        
+        if (model && model.giteaRepo) {
+            // 重新加载文件列表
+            await loadFilesFromGitea(model.giteaRepo.owner, model.giteaRepo.repo, branch)
+            
+            // 重新加载 README
+            try {
+                const { giteaService } = await import("@/src/services/gitea")
+                const content = await giteaService.getFileContent(
+                    model.giteaRepo.owner,
+                    model.giteaRepo.repo,
+                    "README.md",
+                    branch
+                )
+                setReadmeContent(content)
+            } catch {
+                try {
+                    const { giteaService } = await import("@/src/services/gitea")
+                    const content = await giteaService.getFileContent(
+                        model.giteaRepo.owner,
+                        model.giteaRepo.repo,
+                        "README",
+                        branch
+                    )
+                    setReadmeContent(content)
+                } catch {
+                    setReadmeContent(null)
+                }
+            }
+            
+            // 更新提交总数
+            try {
+                const { giteaService } = await import("@/src/services/gitea")
+                const count = await giteaService.getCommitCount(
+                    model.giteaRepo.owner,
+                    model.giteaRepo.repo,
+                    branch
+                )
+                setCommitCount(count)
+            } catch (error) {
+                console.error("获取提交总数失败:", error)
+            }
+        }
+    }
+
+    // 打开提交记录对话框
+    const handleOpenCommitsDialog = async () => {
+        setIsCommitsDialogOpen(true)
+        if (commits.length === 0) {
+            await loadCommits()
+        }
     }
 
     // 渲染文件树节点
@@ -432,7 +725,7 @@ export default function ModelCardPage() {
                 />
             </div>
             
-            <div className="w-full h-20 rounded-md flex items-center gap-10 border-b">
+            <div className="w-full h-20 rounded-md flex items-center gap-10">
                 <button
                     onClick={() => setActiveTab("introduction")}
                     className={`text-lg font-medium w-25 h-10 text-center px-2 transition-colors ${
@@ -454,6 +747,56 @@ export default function ModelCardPage() {
                     模型文件
                 </button>
             </div>
+
+            {/* Gitea 仓库信息栏（仅公共链接匹配的模型显示） */}
+            {model && model.uploadType === "link" && model.giteaRepo && (
+                <div className="w-full px-2 py-3 bg-white flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        {/* 分支选择下拉菜单 */}
+                        <div className="relative">
+                            <button
+                                onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                                className="flex items-center gap-2 px-3 py-1.5 border rounded-md bg-white hover:bg-gray-50 text-sm font-medium"
+                            >
+                                <GitBranch className="h-4 w-4 text-gray-500" />
+                                <span>{selectedBranch}</span>
+                                <ChevronDownIcon className="h-4 w-4 text-gray-500" />
+                            </button>
+                            
+                            {isBranchDropdownOpen && (
+                                <>
+                                    <div
+                                        className="fixed inset-0 z-10"
+                                        onClick={() => setIsBranchDropdownOpen(false)}
+                                    />
+                                    <div className="absolute top-full left-0 mt-1 bg-white border rounded-md shadow-lg z-20 min-w-[200px] max-h-60 overflow-y-auto">
+                                        {branches.map((branch) => (
+                                            <button
+                                                key={branch.name}
+                                                onClick={() => handleBranchChange(branch.name)}
+                                                className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${
+                                                    selectedBranch === branch.name ? "bg-blue-50 text-blue-600" : ""
+                                                }`}
+                                            >
+                                                {branch.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                    
+                    {/* 提交记录按钮 */}
+                    <button
+                        onClick={handleOpenCommitsDialog}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md"
+                    >
+                        <GitCommit className="h-4 w-4" />
+                        <span>{commitCount}条提交</span>
+                    </button>
+                </div>
+            )}
 
             <div className="w-full rounded-md mt-4">
                 {activeTab === "introduction" && (
@@ -642,6 +985,7 @@ export default function ModelCardPage() {
                                                         const errorDiv = e.currentTarget.nextElementSibling as HTMLElement
                                                         if (errorDiv) errorDiv.style.display = 'block'
                                                     }}
+                                                    crossOrigin="anonymous"
                                                 />
                                                 <div style={{ display: 'none' }} className="text-sm text-gray-500 py-4">
                                                     无法显示图片
@@ -688,6 +1032,81 @@ export default function ModelCardPage() {
                             )}
                         </div>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* 提交记录对话框 */}
+            <Dialog open={isCommitsDialogOpen} onOpenChange={setIsCommitsDialogOpen}>
+                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>提交记录</DialogTitle>
+                        <DialogDescription>
+                            {model?.giteaRepo?.repo} - {selectedBranch} 分支
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <div className="space-y-4">
+                        {isLoadingCommits ? (
+                            <div className="flex items-center justify-center py-12">
+                                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                                <span className="ml-2 text-sm text-gray-500">加载中...</span>
+                            </div>
+                        ) : commits.length > 0 ? (
+                            <div className="border rounded-lg overflow-hidden">
+                                <table className="w-full">
+                                    <thead className="bg-gray-50 border-b">
+                                        <tr>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">提交信息</th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">提交ID</th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">作者</th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">时间</th>
+                                            <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">详情</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {commits.map((commit) => (
+                                            <tr key={commit.id} className="hover:bg-gray-50">
+                                                <td className="px-4 py-3 text-sm text-gray-900">
+                                                    <div className="max-w-md truncate" title={commit.message}>
+                                                        {truncateCommitMessage(commit.message)}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 text-sm text-gray-600 font-mono">
+                                                    {commit.id.substring(0, 8)}
+                                                </td>
+                                                <td className="px-4 py-3 text-sm text-gray-600">
+                                                    {commit.author.name || commit.author.username}
+                                                </td>
+                                                <td className="px-4 py-3 text-sm text-gray-600">
+                                                    {formatCommitTime(commit.timestamp)}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <button
+                                                        onClick={() => {
+                                                            if (model?.giteaRepo) {
+                                                                window.open(
+                                                                    `${model.giteaRepo.htmlUrl}/commit/${commit.id}`,
+                                                                    "_blank"
+                                                                )
+                                                            }
+                                                        }}
+                                                        className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                                                    >
+                                                        详情
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <div className="text-center py-12 text-gray-500">
+                                <GitCommit className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                                <p>暂无提交记录</p>
+                            </div>
+                        )}
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>
