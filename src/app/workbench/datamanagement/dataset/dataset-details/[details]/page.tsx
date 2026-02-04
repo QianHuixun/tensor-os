@@ -153,7 +153,10 @@ export default function DatasetDetailsPage() {
                 })
 
                 // 如果从datasetVersions中没有找到V1，但数据集本身有文件或 giteaRepo，添加V1版本
-                const hasV1InVersions = datasetVersions.some(v => v.version === "V1")
+                // 注意：这里只在内存中创建，不会保存到 localStorage，避免重复创建
+                const hasV1InVersions = datasetVersions.some(v => 
+                    v.datasetId === foundDataset.id && v.version === "V1"
+                )
                 if (!hasV1InVersions) {
                     // 如果是公共链接匹配的数据集，从 Gitea 加载文件
                     if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
@@ -199,6 +202,27 @@ export default function DatasetDetailsPage() {
                         })
                     }
                 }
+                
+                // 去重：移除相同 datasetId 和 version 的重复版本（保留最新的）
+                const versionMap = new Map<string, DatasetVersion>()
+                datasetVersions.forEach((v) => {
+                    const key = `${v.datasetId}-${v.version}`
+                    const existing = versionMap.get(key)
+                    if (!existing || new Date(v.createTime) > new Date(existing.createTime)) {
+                        versionMap.set(key, v)
+                    }
+                })
+                const uniqueVersions = Array.from(versionMap.values())
+                
+                // 重新排序去重后的版本
+                uniqueVersions.sort((a, b) => {
+                    const aNum = parseInt(a.version.replace("V", "")) || 0
+                    const bNum = parseInt(b.version.replace("V", "")) || 0
+                    return bNum - aNum
+                })
+                
+                datasetVersions.length = 0
+                datasetVersions.push(...uniqueVersions)
 
                 setVersions(datasetVersions)
 

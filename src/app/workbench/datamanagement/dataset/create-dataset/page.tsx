@@ -162,6 +162,15 @@ export default function CreateDatasetPage() {
       alert("请输入公共链接地址")
       return
     }
+    
+    // 如果是公共链接，确保链接以 .git 结尾
+    if (uploadType === "link" && publicLink.trim()) {
+      let normalizedLink = publicLink.trim()
+      if (!normalizedLink.endsWith(".git")) {
+        normalizedLink = normalizedLink.replace(/\/$/, "") + ".git"
+        setPublicLink(normalizedLink)
+      }
+    }
 
     // 设置上传状态
     setIsUploading(true)
@@ -888,9 +897,36 @@ export default function CreateDatasetPage() {
                       <div className="space-y-2">
                         <Input
                           type="url"
-                          placeholder="请输入公共链接地址"
+                          placeholder="请输入公共链接地址（必须以.git结尾，如：https://example.com/repo.git）"
                           value={publicLink}
-                          onChange={(e) => setPublicLink(e.target.value)}
+                          onChange={(e) => {
+                            let value = e.target.value.trim()
+                            // 如果用户输入了链接但没有 .git 后缀，自动添加
+                            if (value && !value.endsWith(".git") && !value.endsWith("/")) {
+                              // 检查是否是有效的 URL
+                              try {
+                                new URL(value)
+                                // 是有效 URL，添加 .git
+                                value = value.replace(/\/$/, "") + ".git"
+                              } catch {
+                                // 不是有效 URL，可能是部分输入，不自动添加
+                              }
+                            }
+                            setPublicLink(value)
+                          }}
+                          onBlur={(e) => {
+                            // 失去焦点时，确保链接以 .git 结尾
+                            let value = e.target.value.trim()
+                            if (value && !value.endsWith(".git")) {
+                              try {
+                                new URL(value)
+                                value = value.replace(/\/$/, "") + ".git"
+                                setPublicLink(value)
+                              } catch {
+                                // 不是有效 URL，不处理
+                              }
+                            }
+                          }}
                         />
                         <FieldDescription>
                           请输入可公开访问的数据集文件链接
