@@ -47,7 +47,7 @@ api.interceptors.request.use((config) => {
         config.headers.Authorization = `token ${token}`;
         if (typeof window !== "undefined") {
             console.log("✅ Token 已设置:", token.substring(0, 8) + "...");
-        }
+    }
     } else {
         console.error("❌ Gitea Access Token 未配置，请求将失败！");
     }

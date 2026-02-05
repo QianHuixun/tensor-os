@@ -60,6 +60,7 @@ export interface Dataset {
     fileKey: string
   }>
   uploadType?: "local" | "link"
+  publicLink?: string // 原始公共链接（用于新建版本时验证）
   giteaRepo?: {
     owner: string
     repo: string
@@ -85,6 +86,8 @@ export interface DatasetVersion {
   description: string
   files?: FileItem[]
   uploadType: "local" | "link"
+  publicLink?: string // 原始公共链接（用于新建版本时验证）
+  commitHash?: string // Git commit hash，用于获取特定版本的文件快照
   createTime: string
   updateTime?: string
   giteaRepo?: {

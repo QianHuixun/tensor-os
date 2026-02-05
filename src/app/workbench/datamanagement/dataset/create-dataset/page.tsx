@@ -162,15 +162,6 @@ export default function CreateDatasetPage() {
       alert("请输入公共链接地址")
       return
     }
-    
-    // 如果是公共链接，确保链接以 .git 结尾
-    if (uploadType === "link" && publicLink.trim()) {
-      let normalizedLink = publicLink.trim()
-      if (!normalizedLink.endsWith(".git")) {
-        normalizedLink = normalizedLink.replace(/\/$/, "") + ".git"
-        setPublicLink(normalizedLink)
-      }
-    }
 
     // 设置上传状态
     setIsUploading(true)
@@ -216,6 +207,24 @@ export default function CreateDatasetPage() {
             setUploadProgress(100)
             setCurrentFile("迁移完成")
 
+            // 获取迁移后的 commit hash（用于版本快照）
+            let commitHash: string | null = null
+            try {
+              setCurrentFile("正在获取版本信息...")
+              const branches = await giteaService.getBranches(
+                result.repository.owner.username,
+                result.repository.name
+              )
+              // 获取 main 或 master 分支的最新 commit hash
+              const mainBranch = branches.find(b => b.name === "main") || branches.find(b => b.name === "master") || branches[0]
+              if (mainBranch && mainBranch.commit) {
+                commitHash = mainBranch.commit.id
+                console.log("✓ 获取 commit hash 成功:", commitHash)
+              }
+            } catch (error) {
+              console.warn("获取 commit hash 失败，将使用分支名称:", error)
+            }
+
             // 生成数据集ID
             const datasetId = generateDatasetId()
             const now = new Date()
@@ -233,6 +242,7 @@ export default function CreateDatasetPage() {
               creator: "当前用户", // TODO: 从用户信息获取
               description: description.trim(),
               uploadType: "link" as const,
+              publicLink: processedPublicLink, // 保存原始公共链接
               // 保存 Gitea 仓库信息
               giteaRepo: {
                 owner: result.repository.owner.username,
@@ -262,6 +272,8 @@ export default function CreateDatasetPage() {
               version: version,
               description: description.trim(),
               uploadType: "link" as const,
+              publicLink: processedPublicLink, // 保存原始公共链接
+              commitHash: commitHash, // 保存 commit hash，用于版本快照
               createTime: formattedTime,
               updateTime: formattedTime,
               giteaRepo: {
@@ -345,6 +357,23 @@ export default function CreateDatasetPage() {
           // 保存到 localStorage
           localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
 
+          // 获取上传后的 commit hash（用于版本快照）
+          let commitHash: string | null = null
+          try {
+            const branches = await giteaService.getBranches(
+              result.repository.owner.username,
+              result.repository.name
+            )
+            // 获取 main 或 master 分支的最新 commit hash
+            const mainBranch = branches.find(b => b.name === "main") || branches.find(b => b.name === "master") || branches[0]
+            if (mainBranch && mainBranch.commit) {
+              commitHash = mainBranch.commit.id
+              console.log("✓ 获取 commit hash 成功:", commitHash)
+            }
+          } catch (error) {
+            console.warn("获取 commit hash 失败，将使用分支名称:", error)
+          }
+
           // 同时保存版本信息
           const storedVersions = JSON.parse(
             localStorage.getItem("datasetVersions") || "[]"
@@ -354,6 +383,8 @@ export default function CreateDatasetPage() {
             version: version,
             description: description.trim(),
             uploadType: "link" as const,
+            publicLink: processedPublicLink, // 保存原始公共链接
+            commitHash: commitHash, // 保存 commit hash，用于版本快照
             createTime: formattedTime,
             updateTime: formattedTime,
             files: result.uploadedFiles.map((file: any) => ({
@@ -897,36 +928,9 @@ export default function CreateDatasetPage() {
                       <div className="space-y-2">
                         <Input
                           type="url"
-                          placeholder="请输入公共链接地址（必须以.git结尾，如：https://example.com/repo.git）"
+                          placeholder="请输入公共链接地址"
                           value={publicLink}
-                          onChange={(e) => {
-                            let value = e.target.value.trim()
-                            // 如果用户输入了链接但没有 .git 后缀，自动添加
-                            if (value && !value.endsWith(".git") && !value.endsWith("/")) {
-                              // 检查是否是有效的 URL
-                              try {
-                                new URL(value)
-                                // 是有效 URL，添加 .git
-                                value = value.replace(/\/$/, "") + ".git"
-                              } catch {
-                                // 不是有效 URL，可能是部分输入，不自动添加
-                              }
-                            }
-                            setPublicLink(value)
-                          }}
-                          onBlur={(e) => {
-                            // 失去焦点时，确保链接以 .git 结尾
-                            let value = e.target.value.trim()
-                            if (value && !value.endsWith(".git")) {
-                              try {
-                                new URL(value)
-                                value = value.replace(/\/$/, "") + ".git"
-                                setPublicLink(value)
-                              } catch {
-                                // 不是有效 URL，不处理
-                              }
-                            }
-                          }}
+                          onChange={(e) => setPublicLink(e.target.value)}
                         />
                         <FieldDescription>
                           请输入可公开访问的数据集文件链接

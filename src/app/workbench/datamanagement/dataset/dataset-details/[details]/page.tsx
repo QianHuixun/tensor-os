@@ -32,10 +32,24 @@ export default function DatasetDetailsPage() {
 
 
     // 从 Gitea 加载文件列表
-    const loadFilesFromGitea = async (owner: string, repo: string, branch?: string): Promise<FileItem[]> => {
+    const loadFilesFromGitea = async (
+        owner: string, 
+        repo: string, 
+        commitHash?: string, // 使用 commit hash 来获取特定版本的文件快照
+        branch?: string
+    ): Promise<FileItem[]> => {
         try {
             const { giteaService } = await import("@/src/services/gitea")
             
+            // 如果指定了 commit hash，使用 commit hash 来获取文件（版本快照）
+            if (commitHash) {
+                console.log(`使用 commit hash 加载文件快照: ${commitHash}`)
+                const files = await giteaService.getRepositoryFiles(owner, repo, commitHash)
+                console.log(`从 Gitea 加载文件列表成功: ${files.length} 个文件 (commit: ${commitHash.substring(0, 7)})`)
+                return files
+            }
+            
+            // 如果没有指定 commit hash，使用分支（获取最新内容）
             // 如果没有指定分支，先获取分支列表，找到默认分支
             let branchToUse = branch
             if (!branchToUse) {
@@ -134,9 +148,11 @@ export default function DatasetDetailsPage() {
                 for (const version of datasetVersions) {
                     if (version.uploadType === "link" && version.giteaRepo) {
                         try {
+                            // 使用 commit hash 来获取特定版本的文件快照
                             const files = await loadFilesFromGitea(
                                 version.giteaRepo.owner,
-                                version.giteaRepo.repo
+                                version.giteaRepo.repo,
+                                version.commitHash // 使用版本保存的 commit hash
                             )
                             version.files = files
                         } catch (error) {
@@ -153,17 +169,19 @@ export default function DatasetDetailsPage() {
                 })
 
                 // 如果从datasetVersions中没有找到V1，但数据集本身有文件或 giteaRepo，添加V1版本
-                // 注意：这里只在内存中创建，不会保存到 localStorage，避免重复创建
-                const hasV1InVersions = datasetVersions.some(v => 
-                    v.datasetId === foundDataset.id && v.version === "V1"
-                )
+                const hasV1InVersions = datasetVersions.some(v => v.version === "V1")
                 if (!hasV1InVersions) {
                     // 如果是公共链接匹配的数据集，从 Gitea 加载文件
                     if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
                         try {
+                            // 查找 V1 版本的 commit hash（如果存在）
+                            const v1VersionInStorage = datasetVersions.find(v => v.version === "V1")
+                            const commitHash = v1VersionInStorage?.commitHash
+                            
                             const files = await loadFilesFromGitea(
                                 foundDataset.giteaRepo.owner,
-                                foundDataset.giteaRepo.repo
+                                foundDataset.giteaRepo.repo,
+                                commitHash // 使用 V1 版本的 commit hash（如果存在）
                             )
                             const v1Version: DatasetVersion = {
                                 datasetId: foundDataset.id,
@@ -171,6 +189,7 @@ export default function DatasetDetailsPage() {
                                 description: "",
                                 files: files,
                                 uploadType: "link",
+                                commitHash: commitHash, // 保存 commit hash
                                 createTime: foundDataset.createTime,
                                 updateTime: foundDataset.updateTime,
                                 giteaRepo: foundDataset.giteaRepo,
@@ -202,27 +221,6 @@ export default function DatasetDetailsPage() {
                         })
                     }
                 }
-                
-                // 去重：移除相同 datasetId 和 version 的重复版本（保留最新的）
-                const versionMap = new Map<string, DatasetVersion>()
-                datasetVersions.forEach((v) => {
-                    const key = `${v.datasetId}-${v.version}`
-                    const existing = versionMap.get(key)
-                    if (!existing || new Date(v.createTime) > new Date(existing.createTime)) {
-                        versionMap.set(key, v)
-                    }
-                })
-                const uniqueVersions = Array.from(versionMap.values())
-                
-                // 重新排序去重后的版本
-                uniqueVersions.sort((a, b) => {
-                    const aNum = parseInt(a.version.replace("V", "")) || 0
-                    const bNum = parseInt(b.version.replace("V", "")) || 0
-                    return bNum - aNum
-                })
-                
-                datasetVersions.length = 0
-                datasetVersions.push(...uniqueVersions)
 
                 setVersions(datasetVersions)
 
@@ -238,9 +236,26 @@ export default function DatasetDetailsPage() {
             if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
                 // 公共链接匹配的数据集，从 Gitea 加载文件
                 try {
+                    // 注意：如果没有版本数据，无法获取 commit hash，只能获取最新内容
+                    // 这种情况下，应该从版本数据中查找 commit hash
+                    const storedVersions = localStorage.getItem("datasetVersions")
+                    let commitHash: string | undefined = undefined
+                    if (storedVersions) {
+                        try {
+                            const allVersions: DatasetVersion[] = JSON.parse(storedVersions)
+                            const v1Version = allVersions.find(
+                                v => v.datasetId === foundDataset.id && v.version === (foundDataset.latestVersion || "V1")
+                            )
+                            commitHash = v1Version?.commitHash
+                        } catch {
+                            // 忽略解析错误
+                        }
+                    }
+                    
                     const files = await loadFilesFromGitea(
                         foundDataset.giteaRepo.owner,
-                        foundDataset.giteaRepo.repo
+                        foundDataset.giteaRepo.repo,
+                        commitHash // 使用找到的 commit hash
                     )
                     const v1Version: DatasetVersion = {
                         datasetId: foundDataset.id,
@@ -248,6 +263,7 @@ export default function DatasetDetailsPage() {
                         description: "",
                         files: files,
                         uploadType: "link",
+                        commitHash: commitHash, // 保存 commit hash
                         createTime: foundDataset.createTime,
                         updateTime: foundDataset.updateTime,
                         giteaRepo: foundDataset.giteaRepo,
@@ -310,28 +326,44 @@ export default function DatasetDetailsPage() {
             if (selectedVersion && selectedVersion.uploadType === "link" && selectedVersion.giteaRepo) {
                 const { giteaService } = await import("@/src/services/gitea")
                 
-                // 尝试获取正确的分支名称
-                let branchToUse = "main"
-                try {
-                    const branches = await giteaService.getBranches(
-                        selectedVersion.giteaRepo.owner,
-                        selectedVersion.giteaRepo.repo
-                    )
-                    branchToUse = branches.find(b => b.name === "main")?.name || 
-                                  branches.find(b => b.name === "master")?.name || 
-                                  branches[0]?.name || 
-                                  "main"
-                } catch (error) {
-                    console.warn("获取分支列表失败，使用默认分支:", error)
-                }
+                // 优先使用 commit hash 来获取特定版本的文件内容
+                const ref = selectedVersion.commitHash || "main"
                 
-                const content = await giteaService.getFileContent(
-                    selectedVersion.giteaRepo.owner,
-                    selectedVersion.giteaRepo.repo,
-                    file.fileKey, // fileKey 在 Gitea 模式下就是文件路径
-                    branchToUse
-                )
-                setFileContent(content || "")
+                try {
+                    const content = await giteaService.getFileContent(
+                        selectedVersion.giteaRepo.owner,
+                        selectedVersion.giteaRepo.repo,
+                        file.fileKey, // fileKey 在 Gitea 模式下就是文件路径
+                        ref // 使用 commit hash 或分支名称
+                    )
+                    setFileContent(content || "")
+                } catch (error) {
+                    // 如果使用 commit hash 失败，尝试使用分支
+                    if (selectedVersion.commitHash) {
+                        console.warn("使用 commit hash 获取文件失败，尝试使用分支:", error)
+                        try {
+                            const branches = await giteaService.getBranches(
+                                selectedVersion.giteaRepo.owner,
+                                selectedVersion.giteaRepo.repo
+                            )
+                            const branchToUse = branches.find(b => b.name === "main")?.name || 
+                                              branches.find(b => b.name === "master")?.name || 
+                                              branches[0]?.name || 
+                                              "main"
+                            const content = await giteaService.getFileContent(
+                                selectedVersion.giteaRepo.owner,
+                                selectedVersion.giteaRepo.repo,
+                                file.fileKey,
+                                branchToUse
+                            )
+                            setFileContent(content || "")
+                        } catch (fallbackError) {
+                            throw fallbackError
+                        }
+                    } else {
+                        throw error
+                    }
+                }
             } else {
                 // 本地上传的版本，从 S3 读取
                 const storageConfig = getStorageConfig()

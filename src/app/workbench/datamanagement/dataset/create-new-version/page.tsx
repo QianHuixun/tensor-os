@@ -42,7 +42,6 @@ export default function CreateNewVersionPage() {
     const [uploadProgress, setUploadProgress] = useState(0)
     const [currentUploadFile, setCurrentUploadFile] = useState("")
     const [uploadedCount, setUploadedCount] = useState(0)
-    const [linkError, setLinkError] = useState("")
 
     // 加载数据集信息
     useEffect(() => {
@@ -65,11 +64,10 @@ export default function CreateNewVersionPage() {
                     const versionNum = parseInt(currentVersion.replace("V", "")) || 1
                     setVersion(`V${versionNum + 1}`)
                     
-                    // 如果是公共链接匹配的数据集，设置上传类型和链接
-                    if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
+                    // 如果是公共链接匹配的数据集，预填充公共链接
+                    if (foundDataset.uploadType === "link" && foundDataset.publicLink) {
+                        setPublicLink(foundDataset.publicLink)
                         setUploadType("link")
-                        // 使用原始链接（从 giteaRepo 中获取或使用 cloneUrl）
-                        setPublicLink(foundDataset.giteaRepo.cloneUrl || "")
                     }
                 } else {
                     alert("未找到数据集")
@@ -147,6 +145,8 @@ export default function CreateNewVersionPage() {
             return
         }
 
+        const trimmedPublicLink = publicLink.trim()
+
         // 验证必填项
         if (!version.trim()) {
             alert("请输入版本号")
@@ -165,39 +165,32 @@ export default function CreateNewVersionPage() {
             setUploadProgress(0)
             setCurrentUploadFile("")
         } else if (uploadType === "link") {
-            if (!publicLink.trim()) {
-                setLinkError("请输入公共链接地址")
+            if (!trimmedPublicLink) {
+                alert("请输入公共链接地址")
                 return
             }
             
-            // 确保链接以 .git 结尾
-            let normalizedLink = publicLink.trim()
-            if (!normalizedLink.endsWith(".git")) {
-                normalizedLink = normalizedLink.replace(/\/$/, "") + ".git"
-                setPublicLink(normalizedLink)
-            }
-            
-            // 如果是公共链接匹配的数据集，验证链接是否一致
-            if (dataset.uploadType === "link" && dataset.giteaRepo) {
-                // 标准化链接进行比较（移除 .git 后缀，统一格式）
-                const normalizeLink = (link: string) => {
-                    return link.trim().replace(/\.git$/, "").replace(/\/$/, "")
+            // 验证：新建版本必须是同一个公共链接
+            if (dataset.uploadType === "link" && dataset.publicLink) {
+                // 标准化链接（移除末尾的 .git 和斜杠，统一比较）
+                const normalizeUrl = (url: string) => {
+                    return url.trim().replace(/\.git$/, "").replace(/\/$/, "").toLowerCase()
                 }
                 
-                const originalLink = normalizeLink(dataset.giteaRepo.cloneUrl || "")
-                const newLink = normalizeLink(normalizedLink)
+                const originalLink = normalizeUrl(dataset.publicLink)
+                const newLink = normalizeUrl(trimmedPublicLink)
                 
                 if (originalLink !== newLink) {
-                    setLinkError(`链接不一致！新建版本必须使用与原始版本相同的链接。\n原始链接: ${dataset.giteaRepo.cloneUrl}\n当前链接: ${normalizedLink}`)
+                    alert(`新建版本必须使用相同的公共链接。\n\n原始链接: ${dataset.publicLink}\n当前链接: ${trimmedPublicLink}\n\n请使用相同的链接创建新版本。`)
                     return
                 }
-            } else if (dataset.uploadType === "local") {
-                // 如果原始数据集是本地上传的，不能使用公共链接匹配创建新版本
-                setLinkError("原始数据集是本地上传的，新建版本不能使用公共链接匹配。请使用本地上传方式。")
-                return
             }
             
-            setLinkError("")
+            // 检查数据集是否有 Gitea 仓库信息
+            if (!dataset.giteaRepo) {
+                alert("数据集缺少 Gitea 仓库信息，无法创建新版本")
+                return
+            }
         }
 
         setIsUploading(true)
@@ -290,21 +283,7 @@ export default function CreateNewVersionPage() {
                     existingVersions.push(v1VersionData)
                 }
                 
-                // 检查是否已经存在相同版本号的版本
-                const existingVersionIndex = existingVersions.findIndex((v: any) => 
-                    v.datasetId === dataset.id && v.version === version
-                )
-                
-                if (existingVersionIndex !== -1) {
-                    // 如果已存在，更新现有版本而不是创建新版本
-                    existingVersions[existingVersionIndex] = versionData
-                    console.log(`版本 ${version} 已存在，更新现有版本`)
-                } else {
-                    // 如果不存在，添加新版本
-                    existingVersions.push(versionData)
-                    console.log(`创建新版本 ${version}`)
-                }
-                
+                existingVersions.push(versionData)
                 localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
 
                 // 更新数据集信息：最新版本、数据量、更新时间
@@ -337,142 +316,133 @@ export default function CreateNewVersionPage() {
                     }
                 }
             } else if (uploadType === "link") {
-                // 处理公共链接：在原有 Gitea 仓库基础上进行提交
+                // 处理公共链接：执行 git push 到 Gitea
                 if (!dataset.giteaRepo) {
-                    alert("数据集没有关联的 Gitea 仓库信息")
-                    return
+                    throw new Error("数据集缺少 Gitea 仓库信息")
+                }
+
+                // 标准化公共链接（确保是 .git 结尾的 Git 仓库链接）
+                let sourceGitUrl = trimmedPublicLink
+                if (!sourceGitUrl.endsWith(".git")) {
+                    sourceGitUrl = sourceGitUrl.endsWith("/") 
+                        ? sourceGitUrl + ".git" 
+                        : sourceGitUrl + "/.git"
+                }
+
+                // 显示进度
+                setUploadProgress(10)
+                setCurrentUploadFile("正在 clone 源仓库...")
+
+                let commitHash: string | null = null
+                try {
+                    // 调用 API 执行 git push
+                    const controller = new AbortController()
+                    const timeoutId = setTimeout(() => controller.abort(), 10 * 60 * 1000) // 10分钟超时
+                    
+                    const response = await fetch("/api/git/push", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            sourceGitUrl: sourceGitUrl,
+                            giteaRepoUrl: dataset.giteaRepo.cloneUrl,
+                            owner: dataset.giteaRepo.owner,
+                            repo: dataset.giteaRepo.repo,
+                        }),
+                        signal: controller.signal,
+                    })
+
+                    clearTimeout(timeoutId)
+
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({ error: "未知错误" }))
+                        const errorMessage = errorData.message || errorData.error || `HTTP ${response.status}: ${response.statusText}`
+                        throw new Error(errorMessage)
+                    }
+
+                    const result = await response.json()
+                    console.log("Git push 成功:", result)
+                    commitHash = result.commitHash || null
+
+                    setUploadProgress(100)
+                    setCurrentUploadFile("Git push 完成")
+                } catch (fetchError: any) {
+                    if (fetchError.name === 'AbortError') {
+                        throw new Error("Git 操作超时（10分钟），请检查网络连接或仓库大小")
+                    }
+                    throw fetchError
+                }
+
+                // 保存版本信息到 localStorage
+                const now = new Date()
+                const versionData = {
+                    datasetId: dataset.id,
+                    version,
+                    description,
+                    publicLink: trimmedPublicLink,
+                    uploadType: "link",
+                    commitHash: commitHash, // 保存 commit hash，用于版本快照
+                    createTime: now.toISOString(),
+                    updateTime: now.toISOString(),
+                    giteaRepo: dataset.giteaRepo, // 使用相同的 Gitea 仓库信息
+                }
+
+                const existingVersions = JSON.parse(
+                    localStorage.getItem("datasetVersions") || "[]"
+                )
+                
+                // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
+                const hasV1 = existingVersions.some((v: any) => 
+                    v.datasetId === dataset.id && v.version === "V1"
+                )
+                
+                if (!hasV1 && dataset.files && dataset.files.length > 0) {
+                    // 创建V1版本数据
+                    const v1VersionData = {
+                        datasetId: dataset.id,
+                        version: "V1",
+                        description: "",
+                        files: dataset.files,
+                        uploadType: dataset.uploadType || "local",
+                        createTime: dataset.createTime,
+                        updateTime: dataset.createTime,
+                    }
+                    existingVersions.push(v1VersionData)
                 }
                 
-                setIsUploading(true)
-                setUploadProgress(0)
-                setCurrentUploadFile("正在处理公共链接...")
-                
-                try {
-                    const { giteaService } = await import("@/src/services/gitea")
-                    
-                    // 确保链接以 .git 结尾
-                    let normalizedLink = publicLink.trim()
-                    if (!normalizedLink.endsWith(".git")) {
-                        normalizedLink = normalizedLink.replace(/\/$/, "") + ".git"
-                    }
-                    
-                    // 检查是否是 Git 仓库链接
-                    const isGitRepo = giteaService.isGitRepositoryUrl(normalizedLink)
-                    
-                    if (isGitRepo) {
-                        // Git 仓库链接：验证是否与原有仓库一致
-                        const normalizeLink = (link: string) => {
-                            return link.trim().replace(/\.git$/, "").replace(/\/$/, "")
-                        }
-                        
-                        const originalLink = normalizeLink(dataset.giteaRepo.cloneUrl || "")
-                        const newLink = normalizeLink(normalizedLink)
-                        
-                        if (originalLink !== newLink) {
-                            throw new Error("链接不一致！新建版本必须使用与原始版本相同的 Git 仓库链接。")
-                        }
-                        
-                        // 链接一致，不需要做任何操作，只需要记录版本信息
-                        // 因为 Git 仓库的更新是通过 Git 提交完成的，这里只是记录版本信息
-                        setUploadProgress(100)
-                        setCurrentUploadFile("版本信息已记录")
-                    } else {
-                        // 文件链接：下载文件并提交到 Gitea 仓库
-                        setUploadProgress(10)
-                        setCurrentUploadFile("正在下载文件...")
-                        
-                        // 从公共链接下载文件
-                        const fileBlob = await giteaService.downloadFileFromUrl(normalizedLink)
-                        
-                        // 从 URL 中提取文件名
-                        let fileName: string
-                        try {
-                            const urlObj = new URL(normalizedLink)
-                            fileName = urlObj.pathname.split("/").pop() || `file-${Date.now()}`
-                            fileName = fileName.split("?")[0]
-                        } catch {
-                            fileName = `file-${Date.now()}`
-                        }
-                        
-                        setUploadProgress(30)
-                        setCurrentUploadFile(`正在提交文件到 Gitea 仓库: ${fileName}...`)
-                        
-                        // 上传文件到 Gitea 仓库（作为新提交）
-                        const result = await giteaService.uploadFileWithLFS(
-                            dataset.giteaRepo.owner,
-                            dataset.giteaRepo.repo,
-                            fileName,
-                            fileBlob,
-                            `Add new version ${version}: ${description || fileName}`,
-                            "main" // 默认使用 main 分支
-                        )
-                        
-                        setUploadProgress(100)
-                        setCurrentUploadFile("提交完成")
-                        
-                        console.log("文件已提交到 Gitea 仓库:", result)
-                    }
-                    
-                    // 保存版本信息
-                    const now = new Date()
-                    const versionData = {
-                        datasetId: dataset.id,
-                        version,
-                        description,
-                        uploadType: "link",
-                        createTime: now.toISOString(),
-                        updateTime: now.toISOString(),
-                        giteaRepo: dataset.giteaRepo, // 使用原有的 Gitea 仓库信息
-                    }
+                existingVersions.push(versionData)
+                localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
 
-                    const existingVersions = JSON.parse(
-                        localStorage.getItem("datasetVersions") || "[]"
-                    )
-                    
-                    // 检查是否已经存在相同版本号的版本
-                    const existingVersionIndex = existingVersions.findIndex((v: any) => 
-                        v.datasetId === dataset.id && v.version === version
-                    )
-                    
-                    if (existingVersionIndex !== -1) {
-                        // 如果已存在，更新现有版本而不是创建新版本
-                        existingVersions[existingVersionIndex] = versionData
-                        console.log(`版本 ${version} 已存在，更新现有版本`)
-                    } else {
-                        // 如果不存在，添加新版本
-                        existingVersions.push(versionData)
-                        console.log(`创建新版本 ${version}`)
-                    }
-                    
-                    localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
-
-                    // 更新数据集信息：最新版本、更新时间
-                    const storedDatasets = localStorage.getItem("datasets")
-                    if (storedDatasets && dataset) {
-                        try {
-                            const datasets: Dataset[] = JSON.parse(storedDatasets)
-                            const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
+                // 更新数据集信息：最新版本、更新时间（公共链接没有文件，数据量不变）
+                const storedDatasets = localStorage.getItem("datasets")
+                if (storedDatasets && dataset) {
+                    try {
+                        const datasets: Dataset[] = JSON.parse(storedDatasets)
+                        const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
+                        
+                        if (datasetIndex !== -1) {
+                            // 更新数据集信息
+                            const now = new Date()
+                            const formattedTime = formatDateTime(now)
                             
-                            if (datasetIndex !== -1) {
-                                const now = new Date()
-                                const formattedTime = formatDateTime(now)
-                                
-                                datasets[datasetIndex] = {
-                                    ...datasets[datasetIndex],
-                                    latestVersion: version,
-                                    updateTime: formattedTime,
-                                }
-                                
-                                localStorage.setItem("datasets", JSON.stringify(datasets))
-                                window.dispatchEvent(new Event("datasetsUpdated"))
+                            datasets[datasetIndex] = {
+                                ...datasets[datasetIndex],
+                                latestVersion: version, // 使用用户输入的版本号
+                                updateTime: formattedTime, // 使用当前时间
+                                publicLink: datasets[datasetIndex].publicLink || trimmedPublicLink,
+                                // 数据量保持不变（公共链接没有文件）
                             }
-                        } catch (error) {
-                            console.error("更新数据集信息失败:", error)
+                            
+                            // 保存更新后的数据集列表
+                            localStorage.setItem("datasets", JSON.stringify(datasets))
+                            
+                            // 触发更新事件，让列表页面刷新
+                            window.dispatchEvent(new Event("datasetsUpdated"))
                         }
+                    } catch (error) {
+                        console.error("更新数据集信息失败:", error)
                     }
-                } catch (error) {
-                    console.error("处理公共链接失败:", error)
-                    throw error
                 }
             }
 
@@ -631,58 +601,32 @@ export default function CreateNewVersionPage() {
                                         <button
                                             type="button"
                                             onClick={() => {
-                                                if (dataset?.uploadType === "link") {
-                                                    setLinkError("原始数据集使用公共链接匹配，新建版本必须使用相同的链接方式")
-                                                    return
-                                                }
                                                 setUploadType("local")
                                                 setFileError("")
-                                                setLinkError("")
                                             }}
-                                            disabled={dataset?.uploadType === "link"}
                                             className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "local"
                                                     ? "bg-blue-600 text-white border-blue-600"
                                                     : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-                                            } ${dataset?.uploadType === "link" ? "opacity-50 cursor-not-allowed" : ""}`}
+                                            }`}
                                         >
                                             上传数据集
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => {
-                                                if (dataset?.uploadType === "local") {
-                                                    setLinkError("原始数据集使用本地上传，新建版本必须使用本地上传方式")
-                                                    return
-                                                }
                                                 setUploadType("link")
                                                 setFileError("")
-                                                setLinkError("")
                                             }}
-                                            disabled={dataset?.uploadType === "local"}
                                             className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "link"
                                                     ? "bg-blue-600 text-white border-blue-600"
                                                     : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-                                            } ${dataset?.uploadType === "local" ? "opacity-50 cursor-not-allowed" : ""}`}
+                                            }`}
                                         >
                                             公共链接匹配
                                         </button>
                                     </div>
-                                    {dataset?.uploadType === "link" && (
-                                        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-                                            <div className="text-sm text-yellow-800">
-                                                原始数据集使用公共链接匹配，新建版本必须使用相同的链接方式
-                                            </div>
-                                        </div>
-                                    )}
-                                    {dataset?.uploadType === "local" && (
-                                        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-                                            <div className="text-sm text-yellow-800">
-                                                原始数据集使用本地上传，新建版本必须使用本地上传方式
-                                            </div>
-                                        </div>
-                                    )}
 
                                     {/* 本地上传区域 */}
                                     {uploadType === "local" && (
@@ -766,64 +710,20 @@ export default function CreateNewVersionPage() {
                                     {/* 公共链接输入 */}
                                     {uploadType === "link" && (
                                         <div className="space-y-3">
-                                            {dataset.uploadType === "link" && dataset.giteaRepo && (
-                                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-md">
-                                                    <div className="text-sm text-blue-800 font-medium mb-1">
-                                                        提示：新建版本必须使用与原始版本相同的链接
-                                                    </div>
-                                                    <div className="text-xs text-blue-600">
-                                                        原始链接: {dataset.giteaRepo.cloneUrl}
-                                                    </div>
-                                                </div>
-                                            )}
                                             <Input
-                                                placeholder="请输入公共链接地址（必须以.git结尾，如：https://example.com/repo.git）"
+                                                placeholder="请输入公共链接地址（必须与数据集原始链接相同）"
                                                 value={publicLink}
-                                                onChange={(e) => {
-                                                    let value = e.target.value.trim()
-                                                    // 如果用户输入了链接但没有 .git 后缀，自动添加
-                                                    if (value && !value.endsWith(".git") && !value.endsWith("/")) {
-                                                        // 检查是否是有效的 URL
-                                                        try {
-                                                            new URL(value)
-                                                            // 是有效 URL，添加 .git
-                                                            value = value.replace(/\/$/, "") + ".git"
-                                                        } catch {
-                                                            // 不是有效 URL，可能是部分输入，不自动添加
-                                                        }
-                                                    }
-                                                    setPublicLink(value)
-                                                    setLinkError("")
-                                                }}
-                                                onBlur={(e) => {
-                                                    // 失去焦点时，确保链接以 .git 结尾
-                                                    let value = e.target.value.trim()
-                                                    if (value && !value.endsWith(".git")) {
-                                                        try {
-                                                            new URL(value)
-                                                            value = value.replace(/\/$/, "") + ".git"
-                                                            setPublicLink(value)
-                                                        } catch {
-                                                            // 不是有效 URL，不处理
-                                                        }
-                                                    }
-                                                }}
-                                                disabled={dataset?.uploadType === "link" && dataset?.giteaRepo ? true : false}
+                                                onChange={(e) => setPublicLink(e.target.value)}
+                                                disabled={dataset?.uploadType === "link" && !!dataset?.publicLink}
                                             />
-                                            {dataset?.uploadType === "link" && dataset?.giteaRepo && (
-                                                <div className="text-sm text-gray-500">
-                                                    链接已自动填充，必须与原始版本保持一致
-                                                </div>
-                                            )}
-                                            {!dataset?.giteaRepo && (
-                                                <div className="text-sm text-gray-600">
-                                                    请输入可公开访问的数据集链接地址
-                                                </div>
-                                            )}
-                                            {linkError && (
-                                                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-md">
-                                                    <AlertCircle className="h-5 w-5 text-red-500 mt-0.5 shrink-0" />
-                                                    <p className="text-sm text-red-700 whitespace-pre-line">{linkError}</p>
+                                            <div className="text-sm text-gray-600">
+                                                {dataset?.uploadType === "link" && dataset?.publicLink
+                                                    ? `新建版本必须使用相同的公共链接。原始链接: ${dataset.publicLink}`
+                                                    : "请输入可公开访问的数据集链接地址（Git 仓库链接）"}
+                                            </div>
+                                            {dataset?.uploadType === "link" && dataset?.publicLink && (
+                                                <div className="text-sm text-blue-600 bg-blue-50 p-2 rounded">
+                                                    提示：新建版本将在 Gitea 仓库基础上执行一次 Git push，使用相同的链接。
                                                 </div>
                                             )}
                                         </div>
@@ -838,13 +738,12 @@ export default function CreateNewVersionPage() {
                         <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
                             <DialogHeader>
                                 <DialogTitle>
-                                    {uploadType === "local" ? "上传文件" : "处理公共链接"}
+                                    {uploadType === "local" ? "上传文件" : "执行 Git 操作"}
                                 </DialogTitle>
                                 <DialogDescription>
                                     {uploadType === "local" 
                                         ? "正在上传文件到 S3 对象存储，请稍候..."
-                                        : "正在处理公共链接并提交到 Gitea 仓库，请稍候..."
-                                    }
+                                        : "正在执行 Git push 操作，请稍候..."}
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4 py-4">
@@ -853,8 +752,7 @@ export default function CreateNewVersionPage() {
                                         <span className="text-gray-600">
                                             {uploadType === "local" 
                                                 ? `当前文件: ${currentUploadFile || "准备中..."}`
-                                                : currentUploadFile || "准备中..."
-                                            }
+                                                : currentUploadFile || "准备中..."}
                                         </span>
                                         {uploadType === "local" && (
                                             <span className="text-gray-600 font-medium">

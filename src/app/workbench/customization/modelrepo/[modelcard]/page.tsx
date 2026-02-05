@@ -238,10 +238,10 @@ export default function ModelCardPage() {
                 }
             } else {
                 // 本地上传的模型，从 S3 读取
-                const storageConfig = getStorageConfig()
-                const s3Provider = new S3Provider(storageConfig)
-                const content = await s3Provider.getFileContentByKey(fileKey)
-                setReadmeContent(content)
+            const storageConfig = getStorageConfig()
+            const s3Provider = new S3Provider(storageConfig)
+            const content = await s3Provider.getFileContentByKey(fileKey)
+            setReadmeContent(content)
             }
         } catch (error) {
             console.error("Failed to load README content:", error)
@@ -316,13 +316,13 @@ export default function ModelCardPage() {
     // 加载模型数据
     useEffect(() => {
         const loadModelData = async () => {
-            const storedModels = localStorage.getItem("modelRepo")
-            if (storedModels) {
-                try {
-                    const models: Model[] = JSON.parse(storedModels)
-                    const foundModel = models.find((m) => m.id === modelId)
-                    if (foundModel) {
-                        setModel(foundModel)
+        const storedModels = localStorage.getItem("modelRepo")
+        if (storedModels) {
+            try {
+                const models: Model[] = JSON.parse(storedModels)
+                const foundModel = models.find((m) => m.id === modelId)
+                if (foundModel) {
+                    setModel(foundModel)
                         
                         // 如果是公共链接匹配的模型，从 Gitea 读取文件
                         if (foundModel.uploadType === "link" && foundModel.giteaRepo) {
@@ -382,28 +382,28 @@ export default function ModelCardPage() {
                             }
                         } else {
                             // 本地上传的模型，使用原有逻辑
-                            buildFileTree(foundModel)
-                            const files = getFileList(foundModel)
-                            setFileList(files)
-                            
-                            // 查找README.md文件（不区分大小写）
-                            const readmeFile = files.find(file => {
-                                const fileName = file.fileName.toLowerCase()
-                                return fileName === 'readme.md' || 
-                                       fileName.endsWith('/readme.md') ||
-                                       fileName === 'readme' ||
-                                       fileName.endsWith('/readme')
-                            })
-                            
-                            if (readmeFile) {
+                    buildFileTree(foundModel)
+                    const files = getFileList(foundModel)
+                    setFileList(files)
+                    
+                    // 查找README.md文件（不区分大小写）
+                    const readmeFile = files.find(file => {
+                        const fileName = file.fileName.toLowerCase()
+                        return fileName === 'readme.md' || 
+                               fileName.endsWith('/readme.md') ||
+                               fileName === 'readme' ||
+                               fileName.endsWith('/readme')
+                    })
+                    
+                    if (readmeFile) {
                                 loadReadmeContent(readmeFile.fileKey, foundModel)
                             }
-                        }
                     }
-                } catch (error) {
-                    console.error("Failed to parse models:", error)
                 }
+            } catch (error) {
+                console.error("Failed to parse models:", error)
             }
+        }
         }
         
         loadModelData()
@@ -490,10 +490,10 @@ export default function ModelCardPage() {
                 setFileContent(content)
             } else {
                 // 本地上传的模型，从 S3 读取
-                const storageConfig = getStorageConfig()
-                const s3Provider = new S3Provider(storageConfig)
-                const content = await s3Provider.getFileContentByKey(fileKey)
-                setFileContent(content)
+            const storageConfig = getStorageConfig()
+            const s3Provider = new S3Provider(storageConfig)
+            const content = await s3Provider.getFileContentByKey(fileKey)
+            setFileContent(content)
             }
         } catch (error) {
             console.error("Failed to load file content:", error)
