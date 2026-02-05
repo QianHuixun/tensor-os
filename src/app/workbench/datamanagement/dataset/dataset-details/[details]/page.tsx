@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
-import { ArrowLeft, Plus, MoreVertical, FileText, Info, Folder } from "lucide-react"
+import { ArrowLeft, Plus, MoreVertical, FileText, Info, Folder, AlertTriangle } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Dataset, FileItem } from "@/src/types"
 import {
@@ -11,6 +11,17 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogMedia,
+} from "@/src/components/ui/alert-dialog"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { formatFileSize } from "@/src/utils/formatfilesize"
@@ -29,6 +40,9 @@ export default function DatasetDetailsPage() {
     const [fileContent, setFileContent] = useState<string>("")
     const [isLoadingContent, setIsLoadingContent] = useState(false)
     const [contentError, setContentError] = useState<string>("")
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    const [versionToDelete, setVersionToDelete] = useState<DatasetVersion | null>(null)
+    const [isDeleting, setIsDeleting] = useState(false)
 
 
     // 从 Gitea 加载文件列表
@@ -397,24 +411,40 @@ export default function DatasetDetailsPage() {
         router.push(`/workbench/datamanagement/dataset/create-new-version?datasetId=${datasetId}`)
     }
 
+    // 打开删除确认对话框
+    const handleDeleteVersionClick = (version: DatasetVersion) => {
+        setVersionToDelete(version)
+        setDeleteDialogOpen(true)
+    }
+
     // 处理删除版本
-    const handleDeleteVersion = async (versionToDelete: DatasetVersion) => {
+    const handleDeleteVersion = async () => {
+        if (!versionToDelete) return
+        
         // 浏览器环境判断
         if (typeof window === "undefined") return
 
-        // 确认删除
-        if (!confirm(`确定要删除版本 ${versionToDelete.version} 吗？此操作不可恢复。`)) {
-            return
-        }
+        setIsDeleting(true)
+        setDeleteDialogOpen(false)
 
         try {
-            // 如果是公共链接匹配的版本，需要从 Gitea 删除仓库（如果删除的是最后一个版本）
-            if (versionToDelete.uploadType === "link" && versionToDelete.giteaRepo) {
-                // 检查是否还有其他版本
-                const otherVersions = versions.filter((v) => v.version !== versionToDelete.version)
-                
-                // 如果删除后没有其他版本了，删除整个 Gitea 仓库
-                if (otherVersions.length === 0 && dataset && dataset.giteaRepo) {
+            // 计算需要删除的版本（包括该版本及之后的所有版本）
+            const versionNum = parseInt(versionToDelete.version.replace("V", "")) || 0
+            const versionsToDelete = versions.filter((v) => {
+                const vNum = parseInt(v.version.replace("V", "")) || 0
+                return vNum >= versionNum
+            })
+            
+            // 找到目标版本（要回退到的版本，即删除版本的前一个版本）
+            const targetVersion = versions.find((v) => {
+                const vNum = parseInt(v.version.replace("V", "")) || 0
+                return vNum === versionNum - 1
+            })
+
+            // 如果是公共链接匹配的版本，执行 git revert
+            if (versionToDelete.uploadType === "link" && versionToDelete.giteaRepo && dataset?.giteaRepo) {
+                // 如果没有目标版本（删除的是 V1），删除整个仓库
+                if (!targetVersion) {
                     try {
                         const { giteaService } = await import("@/src/services/gitea")
                         await giteaService.deleteRepository(
@@ -427,69 +457,105 @@ export default function DatasetDetailsPage() {
                         if (giteaError instanceof Error) {
                             console.error("错误详情:", giteaError.message)
                         }
-                        // 即使 Gitea 删除失败，也继续删除本地数据
                         alert(`警告：删除 Gitea 仓库失败，但版本信息已从列表中移除。\n错误: ${giteaError instanceof Error ? giteaError.message : "未知错误"}`)
                     }
+                } else if (targetVersion.commitHash) {
+                    // 有目标版本，执行 git revert
+                    try {
+                        console.log(`正在执行 git revert，回退到版本 ${targetVersion.version} (commit: ${targetVersion.commitHash.substring(0, 7)})`)
+                        
+                        const response = await fetch("/api/git/revert", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                            },
+                            body: JSON.stringify({
+                                giteaRepoUrl: dataset.giteaRepo.cloneUrl,
+                                owner: dataset.giteaRepo.owner,
+                                repo: dataset.giteaRepo.repo,
+                                targetCommitHash: targetVersion.commitHash,
+                            }),
+                        })
+
+                        if (!response.ok) {
+                            const errorData = await response.json().catch(() => ({ error: "未知错误" }))
+                            throw new Error(errorData.message || errorData.error || "Git revert 失败")
+                        }
+
+                        const result = await response.json()
+                        console.log("Git revert 成功:", result)
+                    } catch (revertError) {
+                        console.error("Git revert 失败:", revertError)
+                        const errorMessage = revertError instanceof Error ? revertError.message : "未知错误"
+                        alert(`Git revert 失败: ${errorMessage}\n\n版本信息将从列表中移除，但 Gitea 仓库可能未回退。`)
+                    }
+                } else {
+                    console.warn("目标版本缺少 commit hash，跳过 git revert")
                 }
             }
             
-            // 如果是本地上传的版本，需要从 S3 删除文件
-            if (versionToDelete.uploadType === "local" && versionToDelete.files && versionToDelete.files.length > 0) {
+            // 如果是本地上传的版本，需要从 S3 删除所有需要删除的版本的文件
+            // 收集所有需要删除的版本的文件
+            const allFilesToDelete: Array<{ fileName: string; fileKey: string; version: string }> = []
+            for (const version of versionsToDelete) {
+                if (version.uploadType === "local" && version.files && version.files.length > 0) {
+                    version.files.forEach((file) => {
+                        if (file.fileKey) {
+                            allFilesToDelete.push({
+                                fileName: file.fileName,
+                                fileKey: file.fileKey,
+                                version: version.version,
+                            })
+                        }
+                    })
+                }
+            }
+
+            if (allFilesToDelete.length > 0) {
                 try {
                     // 获取存储配置
                     const storageConfig = getStorageConfig()
                     const s3Provider = new S3Provider(storageConfig)
 
-                    // 收集需要删除的文件
-                    const filesToDelete: Array<{ fileName: string; fileKey: string }> = []
-                    versionToDelete.files.forEach((file) => {
-                        if (file.fileKey) {
-                            filesToDelete.push({
-                                fileName: file.fileName,
-                                fileKey: file.fileKey,
-                            })
+                    // 删除所有文件
+
+                    const deletePromises = allFilesToDelete.map(async (file) => {
+                        try {
+                            await s3Provider.deleteFile(file.fileKey)
+                            console.log(`✓ S3 文件删除成功 (${file.version}): ${file.fileKey}`)
+                            return { success: true, file: file.fileName, key: file.fileKey, version: file.version }
+                        } catch (error) {
+                            console.error(`✗ 删除文件失败 ${file.fileKey}:`, error)
+                            if (error instanceof Error) {
+                                console.error("错误详情:", error.message)
+                                if (error.stack) {
+                                    console.error("错误堆栈:", error.stack)
+                                }
+                            }
+                            return {
+                                success: false,
+                                file: file.fileName,
+                                key: file.fileKey,
+                                version: file.version,
+                                error: error instanceof Error ? error.message : String(error),
+                            }
                         }
                     })
 
-                    // 删除所有文件 
-                    if (filesToDelete.length > 0) {
-                        const deletePromises = filesToDelete.map(async (file) => {
-                            try {
-                                await s3Provider.deleteFile(file.fileKey)
-                                console.log("✓ S3 文件删除成功:", file.fileKey)
-                                return { success: true, file: file.fileName, key: file.fileKey }
-                            } catch (error) {
-                                console.error(`✗ 删除文件失败 ${file.fileKey}:`, error)
-                                if (error instanceof Error) {
-                                    console.error("错误详情:", error.message)
-                                    if (error.stack) {
-                                        console.error("错误堆栈:", error.stack)
-                                    }
-                                }
-                                return {
-                                    success: false,
-                                    file: file.fileName,
-                                    key: file.fileKey,
-                                    error: error instanceof Error ? error.message : String(error),
-                                }
-                            }
+                    const results = await Promise.all(deletePromises)
+                    const successCount = results.filter((r) => r.success).length
+                    const failedResults = results.filter((r) => !r.success)
+
+                    if (failedResults.length > 0) {
+                        console.error("删除失败的文件:")
+                        failedResults.forEach((result) => {
+                            console.error(`  - ${result.file} (${result.version}, ${result.key}): ${result.error}`)
                         })
-
-                        const results = await Promise.all(deletePromises)
-                        const successCount = results.filter((r) => r.success).length
-                        const failedResults = results.filter((r) => !r.success)
-
-                        if (failedResults.length > 0) {
-                            console.error("删除失败的文件:")
-                            failedResults.forEach((result) => {
-                                console.error(`  - ${result.file} (${result.key}): ${result.error}`)
-                            })
-                            alert(
-                                `警告：成功删除 ${successCount}/${filesToDelete.length} 个文件，部分文件删除失败。\n\n失败的文件:\n${failedResults.map((r) => `- ${r.file}`).join("\n")}\n\n请检查控制台日志获取详细信息。`
-                            )
-                        } else {
-                            console.log(`✓ 成功删除版本 ${versionToDelete.version} 的所有文件，共 ${filesToDelete.length} 个文件`)
-                        }
+                        alert(
+                            `警告：成功删除 ${successCount}/${allFilesToDelete.length} 个文件，部分文件删除失败。\n\n失败的文件:\n${failedResults.map((r) => `- ${r.file} (${r.version})`).join("\n")}\n\n请检查控制台日志获取详细信息。`
+                        )
+                    } else {
+                        console.log(`✓ 成功删除所有版本的文件，共 ${allFilesToDelete.length} 个文件`)
                     }
                 } catch (s3Error) {
                     console.error("删除S3文件时出错:", s3Error)
@@ -504,21 +570,24 @@ export default function DatasetDetailsPage() {
                 }
             }
 
-            // 从localStorage中删除版本数据
+            // 从localStorage中删除所有需要删除的版本数据
             const storedVersions = localStorage.getItem("datasetVersions")
             if (storedVersions) {
                 try {
                     const allVersions: DatasetVersion[] = JSON.parse(storedVersions)
+                    const versionsToDeleteSet = new Set(versionsToDelete.map(v => v.version))
                     const remainingVersions = allVersions.filter((v) => {
                         // 如果有datasetId和version字段，直接匹配
                         if (v.datasetId && v.version) {
-                            return !(v.datasetId === versionToDelete.datasetId && v.version === versionToDelete.version)
+                            return !(v.datasetId === versionToDelete.datasetId && versionsToDeleteSet.has(v.version))
                         }
                         // 兼容旧数据：通过文件路径判断
                         if (v.uploadType === "local" && v.files && v.files.length > 0 && dataset) {
                             const firstFileKey = v.files[0].fileKey
-                            if (firstFileKey && firstFileKey.startsWith(`datasets/${dataset.name}/${versionToDelete.version}/`)) {
-                                return false
+                            for (const version of versionsToDelete) {
+                                if (firstFileKey && firstFileKey.startsWith(`datasets/${dataset.name}/${version.version}/`)) {
+                                    return false
+                                }
                             }
                         }
                         return true
@@ -529,8 +598,11 @@ export default function DatasetDetailsPage() {
                 }
             }
 
-            // 从UI中移除版本
-            const updatedVersions = versions.filter((v) => v.version !== versionToDelete.version)
+            // 从UI中移除所有需要删除的版本
+            const updatedVersions = versions.filter((v) => {
+                const vNum = parseInt(v.version.replace("V", "")) || 0
+                return vNum < versionNum
+            })
             setVersions(updatedVersions)
 
             // 更新数据集列表
@@ -779,7 +851,7 @@ export default function DatasetDetailsPage() {
                                                     variant="destructive"
                                                     onClick={(e) => {
                                                         e.stopPropagation()
-                                                        handleDeleteVersion(version)
+                                                        handleDeleteVersionClick(version)
                                                     }}
                                                     className="text-red-600 focus:text-red-600 focus:bg-red-50"
                                                 >
@@ -980,6 +1052,43 @@ export default function DatasetDetailsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* 删除版本确认对话框 */}
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogMedia>
+                            <AlertTriangle className="h-8 w-8 text-red-500" />
+                        </AlertDialogMedia>
+                        <AlertDialogTitle>确认删除版本</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {versionToDelete && (() => {
+                                const versionNum = parseInt(versionToDelete.version.replace("V", "")) || 0
+                                const laterVersions = versions.filter((v) => {
+                                    const vNum = parseInt(v.version.replace("V", "")) || 0
+                                    return vNum > versionNum
+                                })
+                                
+                                if (laterVersions.length > 0) {
+                                    return `删除版本 ${versionToDelete.version} 后，以下版本也将被删除：${laterVersions.map(v => v.version).join(", ")}。\n\n此操作将执行 Git revert，Gitea 仓库将回退到版本 ${versionToDelete.version} 之前的状态。\n\n此操作不可恢复，请谨慎操作。`
+                                } else {
+                                    return `确定要删除版本 ${versionToDelete.version} 吗？\n\n此操作不可恢复。`
+                                }
+                            })()}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>取消</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={handleDeleteVersion}
+                            disabled={isDeleting}
+                        >
+                            {isDeleting ? "删除中..." : "确定删除"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }
