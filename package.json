@@ -39,10 +39,12 @@
     "rehype-highlight": "^7.0.2",
     "rehype-raw": "^7.0.0",
     "s3mini": "^0.2.0",
-    "tailwind-merge": "^3.4.0"
+    "tailwind-merge": "^3.4.0",
+    "zustand": "^5.0.11"
   },
   "devDependencies": {
     "@iconify-json/ic": "^1.2.4",
+    "@playwright/test": "^1.58.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.16.0",

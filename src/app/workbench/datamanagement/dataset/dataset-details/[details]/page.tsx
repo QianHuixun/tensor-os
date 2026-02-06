@@ -214,25 +214,25 @@ export default function DatasetDetailsPage() {
                         }
                     } else if (foundDataset.files && foundDataset.files.length > 0) {
                         // 本地上传的数据集
-                        const v1Version: DatasetVersion = {
-                            datasetId: foundDataset.id,
-                            version: "V1",
-                            description: "",
-                            files: foundDataset.files,
-                            uploadType: foundDataset.uploadType || "local",
-                            createTime: foundDataset.createTime,
-                            updateTime: foundDataset.updateTime,
-                        }
-                        datasetVersions.push(v1Version)
+                    const v1Version: DatasetVersion = {
+                        datasetId: foundDataset.id,
+                        version: "V1",
+                        description: "",
+                        files: foundDataset.files,
+                        uploadType: foundDataset.uploadType || "local",
+                        createTime: foundDataset.createTime,
+                        updateTime: foundDataset.updateTime,
+                    }
+                    datasetVersions.push(v1Version)
                     }
                     
                     // 重新排序
                     if (datasetVersions.length > 0) {
-                        datasetVersions.sort((a, b) => {
-                            const aNum = parseInt(a.version.replace("V", "")) || 0
-                            const bNum = parseInt(b.version.replace("V", "")) || 0
-                            return bNum - aNum
-                        })
+                    datasetVersions.sort((a, b) => {
+                        const aNum = parseInt(a.version.replace("V", "")) || 0
+                        const bNum = parseInt(b.version.replace("V", "")) || 0
+                        return bNum - aNum
+                    })
                     }
                 }
 
@@ -286,20 +286,20 @@ export default function DatasetDetailsPage() {
                     setSelectedVersion(v1Version)
                 } catch (error) {
                     console.error("从 Gitea 加载文件失败:", error)
-                }
-            } else if (foundDataset.files && foundDataset.files.length > 0) {
+            }
+        } else if (foundDataset.files && foundDataset.files.length > 0) {
                 // 本地上传的数据集
-                const v1Version: DatasetVersion = {
-                    datasetId: foundDataset.id,
-                    version: foundDataset.latestVersion || "V1",
-                    description: "",
-                    files: foundDataset.files,
-                    uploadType: foundDataset.uploadType || "local",
-                    createTime: foundDataset.createTime,
-                    updateTime: foundDataset.updateTime,
-                }
-                setVersions([v1Version])
-                setSelectedVersion(v1Version)
+            const v1Version: DatasetVersion = {
+                datasetId: foundDataset.id,
+                version: foundDataset.latestVersion || "V1",
+                description: "",
+                files: foundDataset.files,
+                uploadType: foundDataset.uploadType || "local",
+                createTime: foundDataset.createTime,
+                updateTime: foundDataset.updateTime,
+            }
+            setVersions([v1Version])
+            setSelectedVersion(v1Version)
             }
         }
     }
@@ -380,10 +380,10 @@ export default function DatasetDetailsPage() {
                 }
             } else {
                 // 本地上传的版本，从 S3 读取
-                const storageConfig = getStorageConfig()
-                const s3Provider = new S3Provider(storageConfig)
-                const content = await s3Provider.getFileContentByKey(file.fileKey)
-                setFileContent(content || "")
+            const storageConfig = getStorageConfig()
+            const s3Provider = new S3Provider(storageConfig)
+            const content = await s3Provider.getFileContentByKey(file.fileKey)
+            setFileContent(content || "")
             }
         } catch (error) {
             console.error("加载文件内容失败:", error)

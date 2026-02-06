@@ -18,11 +18,30 @@ export function UserMenu() {
 
   const handleSignOut = async () => {
     try {
+      console.log("开始退出登录...")
+      console.log("Auth Client baseURL:", authClient.$fetch.baseURL || "未设置")
+      
       await authClient.signOut()
+      
+      console.log("退出登录成功，跳转到登录页")
       router.push("/login")
       router.refresh()
     } catch (error) {
       console.error("退出登录失败:", error)
+      
+      // 即使 signOut API 调用失败，也尝试清除本地状态并跳转
+      if (error instanceof Error) {
+        console.error("错误详情:", error.message)
+        
+        // 如果是网络错误，可能是 baseURL 配置问题
+        if (error.message.includes("Failed to fetch") || error.message.includes("NetworkError")) {
+          console.warn("网络请求失败，尝试强制退出...")
+        }
+      }
+      
+      // 无论如何都跳转到登录页
+      router.push("/login")
+      router.refresh()
     }
   }
 

@@ -294,8 +294,8 @@ export default function CreateDatasetPage() {
 
             // 提交成功后返回数据集列表
             router.push("/workbench/datamanagement/dataset")
-            return
-          }
+      return
+    }
 
           // 文件链接：创建仓库并上传文件
           setUploadProgress(10)

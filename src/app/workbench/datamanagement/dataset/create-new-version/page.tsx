@@ -375,74 +375,74 @@ export default function CreateNewVersionPage() {
                 }
 
                 // 保存版本信息到 localStorage
-                const now = new Date()
-                const versionData = {
-                    datasetId: dataset.id,
-                    version,
-                    description,
-                    publicLink: trimmedPublicLink,
-                    uploadType: "link",
-                    commitHash: commitHash, // 保存 commit hash，用于版本快照
-                    createTime: now.toISOString(),
-                    updateTime: now.toISOString(),
-                    giteaRepo: dataset.giteaRepo, // 使用相同的 Gitea 仓库信息
-                }
-
-                const existingVersions = JSON.parse(
-                    localStorage.getItem("datasetVersions") || "[]"
-                )
-                
-                // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
-                const hasV1 = existingVersions.some((v: any) => 
-                    v.datasetId === dataset.id && v.version === "V1"
-                )
-                
-                if (!hasV1 && dataset.files && dataset.files.length > 0) {
-                    // 创建V1版本数据
-                    const v1VersionData = {
+                    const now = new Date()
+                    const versionData = {
                         datasetId: dataset.id,
-                        version: "V1",
-                        description: "",
-                        files: dataset.files,
-                        uploadType: dataset.uploadType || "local",
-                        createTime: dataset.createTime,
-                        updateTime: dataset.createTime,
+                        version,
+                        description,
+                    publicLink: trimmedPublicLink,
+                        uploadType: "link",
+                    commitHash: commitHash, // 保存 commit hash，用于版本快照
+                        createTime: now.toISOString(),
+                        updateTime: now.toISOString(),
+                    giteaRepo: dataset.giteaRepo, // 使用相同的 Gitea 仓库信息
                     }
-                    existingVersions.push(v1VersionData)
-                }
-                
-                existingVersions.push(versionData)
-                localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
+
+                    const existingVersions = JSON.parse(
+                        localStorage.getItem("datasetVersions") || "[]"
+                    )
+                    
+                    // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
+                    const hasV1 = existingVersions.some((v: any) => 
+                        v.datasetId === dataset.id && v.version === "V1"
+                    )
+                    
+                    if (!hasV1 && dataset.files && dataset.files.length > 0) {
+                        // 创建V1版本数据
+                        const v1VersionData = {
+                            datasetId: dataset.id,
+                            version: "V1",
+                            description: "",
+                            files: dataset.files,
+                            uploadType: dataset.uploadType || "local",
+                            createTime: dataset.createTime,
+                            updateTime: dataset.createTime,
+                        }
+                        existingVersions.push(v1VersionData)
+                    }
+                    
+                    existingVersions.push(versionData)
+                    localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
 
                 // 更新数据集信息：最新版本、更新时间（公共链接没有文件，数据量不变）
-                const storedDatasets = localStorage.getItem("datasets")
-                if (storedDatasets && dataset) {
-                    try {
-                        const datasets: Dataset[] = JSON.parse(storedDatasets)
-                        const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
-                        
-                        if (datasetIndex !== -1) {
+                    const storedDatasets = localStorage.getItem("datasets")
+                    if (storedDatasets && dataset) {
+                        try {
+                            const datasets: Dataset[] = JSON.parse(storedDatasets)
+                            const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
+                            
+                            if (datasetIndex !== -1) {
                             // 更新数据集信息
                             const now = new Date()
-                            const formattedTime = formatDateTime(now)
-                            
-                            datasets[datasetIndex] = {
-                                ...datasets[datasetIndex],
+                                const formattedTime = formatDateTime(now)
+                                
+                                datasets[datasetIndex] = {
+                                    ...datasets[datasetIndex],
                                 latestVersion: version, // 使用用户输入的版本号
                                 updateTime: formattedTime, // 使用当前时间
                                 publicLink: datasets[datasetIndex].publicLink || trimmedPublicLink,
                                 // 数据量保持不变（公共链接没有文件）
-                            }
-                            
+                                }
+                                
                             // 保存更新后的数据集列表
-                            localStorage.setItem("datasets", JSON.stringify(datasets))
+                                localStorage.setItem("datasets", JSON.stringify(datasets))
                             
                             // 触发更新事件，让列表页面刷新
-                            window.dispatchEvent(new Event("datasetsUpdated"))
+                                window.dispatchEvent(new Event("datasetsUpdated"))
+                            }
+                        } catch (error) {
+                            console.error("更新数据集信息失败:", error)
                         }
-                    } catch (error) {
-                        console.error("更新数据集信息失败:", error)
-                    }
                 }
             }
 
@@ -755,9 +755,9 @@ export default function CreateNewVersionPage() {
                                                 : currentUploadFile || "准备中..."}
                                         </span>
                                         {uploadType === "local" && (
-                                            <span className="text-gray-600 font-medium">
-                                                {uploadedCount} / {selectedFiles.length}
-                                            </span>
+                                        <span className="text-gray-600 font-medium">
+                                            {uploadedCount} / {selectedFiles.length}
+                                        </span>
                                         )}
                                     </div>
                                     <div className="w-full bg-gray-200 rounded-full h-2.5">

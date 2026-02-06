@@ -1,0 +1,21 @@
+---
+alwaysApply: true
+---
+
+# Tech stacks
+
+shadcn-ui/tailwindCSS/next/React/better-auth/playwright/drizzle/docker/postgresql/zustand
+
+# Requirement
+
+1. Think deeply, write high quality frontend code, make sure each React component has single responsibility. look through the `components` folder to see reusable codes.
+2. Read shadcn-ui and tailwindcss docs before writing, think the best layout and UX interactions that is user-focused and intuitive
+3. For front-end and back-end communication, Axios must be used exclusively and the Fetch API is not permitted. This restriction does not apply to third-party libraries.
+4. Be concise, professional, don't reinvent wheels, build abstract layer and modules for repeat logic.
+5. Write Playwright E2E tests for each feature for regression testing, and run these tests after completing each task.
+6. All functions should preferably not exceed 150 lines.
+7. All styling using native shadcn-ui's style and tailwindcss class names, use semantic color rather than direct color class names. 
+8. Hard-coded values should not be used.
+9. Zustand must be used for project state management
+10. Each file must not contain more than 800 lines of code.
+11. Metadata should not be stored in localStorage and must instead be persisted in the database.
