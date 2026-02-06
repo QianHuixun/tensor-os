@@ -1,0 +1,51 @@
+import axios from "axios";
+import { getBaseUrl } from "@/src/lib/urls/urls";
+
+/**
+ * 通用的 API axios 实例
+ * 用于应用内部的 API 调用（非 Gitea API）
+ */
+export const apiClient = axios.create({
+    baseURL: typeof window !== "undefined" ? window.location.origin : getBaseUrl(),
+    timeout: 60000, // 60秒超时
+    headers: {
+        "Content-Type": "application/json",
+    },
+});
+
+// 请求拦截器：添加通用配置
+apiClient.interceptors.request.use(
+    (config) => {
+        // 可以在这里添加通用请求头、token 等
+        return config;
+    },
+    (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// 响应拦截器：统一错误处理
+apiClient.interceptors.response.use(
+    (response) => {
+        return response;
+    },
+    (error) => {
+        // 统一错误处理
+        if (error.response) {
+            // 服务器返回了错误状态码
+            console.error("API 请求失败:", {
+                status: error.response.status,
+                statusText: error.response.statusText,
+                data: error.response.data,
+                url: error.config?.url,
+            });
+        } else if (error.request) {
+            // 请求已发出但没有收到响应
+            console.error("API 请求无响应:", error.request);
+        } else {
+            // 其他错误
+            console.error("API 请求错误:", error.message);
+        }
+        return Promise.reject(error);
+    }
+);

@@ -7,13 +7,14 @@ import * as os from "os"
 
 const execAsync = promisify(exec)
 
+const GITEA_TOKEN = process.env.NEXT_PUBLIC_GITEA_TOKEN || null
 /**
  * 获取服务器端的 Gitea token（从环境变量）
  * 注意：在服务器端，getToken() 无法访问 localStorage，所以直接从环境变量读取
  */
 function getServerToken(): string | null {
     // 在服务器端，直接从环境变量读取
-    return process.env.NEXT_PUBLIC_GITEA_TOKEN || null
+    return GITEA_TOKEN 
 }
 
 /**

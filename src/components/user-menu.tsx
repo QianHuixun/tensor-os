@@ -19,7 +19,6 @@ export function UserMenu() {
   const handleSignOut = async () => {
     try {
       console.log("开始退出登录...")
-      console.log("Auth Client baseURL:", authClient.$fetch.baseURL || "未设置")
       
       await authClient.signOut()
       

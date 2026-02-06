@@ -22,9 +22,9 @@ import {
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import type { StorageConfig } from "@/src/app/storage/types"
-import { Dataset } from "@/src/types"
-import { formatFileSize } from "@/src/utils/formatfilesize"
-import { formatDateTime } from "@/src/utils/formatdatetime"
+import { Dataset } from "@/src/lib/types"
+import { formatFileSize } from "@/src/lib/utils/formatfilesize"
+import { formatDateTime } from "@/src/lib/utils/formatdatetime"
 
 export default function CreateNewVersionPage() {
     const router = useRouter()
@@ -337,33 +337,20 @@ export default function CreateNewVersionPage() {
                 try {
                     // 调用 API 执行 git push
                     const controller = new AbortController()
-                    const timeoutId = setTimeout(() => controller.abort(), 10 * 60 * 1000) // 10分钟超时
+                    const { apiClient } = await import("@/src/lib/request/api")
                     
-                    const response = await fetch("/api/git/push", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                            sourceGitUrl: sourceGitUrl,
-                            giteaRepoUrl: dataset.giteaRepo.cloneUrl,
-                            owner: dataset.giteaRepo.owner,
-                            repo: dataset.giteaRepo.repo,
-                        }),
-                        signal: controller.signal,
+                    // 使用 axios 的 timeout 配置（10分钟）
+                    const result = await apiClient.post("/api/git/push", {
+                        sourceGitUrl: sourceGitUrl,
+                        giteaRepoUrl: dataset.giteaRepo.cloneUrl,
+                        owner: dataset.giteaRepo.owner,
+                        repo: dataset.giteaRepo.repo,
+                    }, {
+                        timeout: 10 * 60 * 1000, // 10分钟超时
                     })
 
-                    clearTimeout(timeoutId)
-
-                    if (!response.ok) {
-                        const errorData = await response.json().catch(() => ({ error: "未知错误" }))
-                        const errorMessage = errorData.message || errorData.error || `HTTP ${response.status}: ${response.statusText}`
-                        throw new Error(errorMessage)
-                    }
-
-                    const result = await response.json()
-                    console.log("Git push 成功:", result)
-                    commitHash = result.commitHash || null
+                    console.log("Git push 成功:", result.data)
+                    commitHash = result.data.commitHash || null
 
                     setUploadProgress(100)
                     setCurrentUploadFile("Git push 完成")

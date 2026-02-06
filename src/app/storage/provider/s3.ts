@@ -9,6 +9,7 @@ import {
   type UploadFileParams,
   type UploadFileResult,
 } from '@/src/app/storage/types';
+import { apiClient } from '@/src/lib/request/api';
 
 /**
  * Generate a UUID that works in both browser and Node.js environments
@@ -231,14 +232,11 @@ export class S3Provider implements StorageProvider {
    */
   public async getFileContent(fileUrl: string): Promise<string> {
     try {
-      const response = await fetch(fileUrl);
+      const response = await apiClient.get(fileUrl, {
+        responseType: 'text',
+      });
 
-      if (!response.ok) {
-        throw new StorageError(`Failed to get file: ${response.statusText}`);
-      }
-
-      const text = await response.text();
-      return text;
+      return response.data;
     } catch (error) {
       const message =
         error instanceof Error

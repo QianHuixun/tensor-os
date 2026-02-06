@@ -1,4 +1,4 @@
-import { Dataset } from "@/src/types"
+import { Dataset } from "@/src/lib/types"
 import { getStorageConfig } from "../storage/config/storageconfig"
 import { S3Provider } from "../storage/provider/s3"
 import React from "react"

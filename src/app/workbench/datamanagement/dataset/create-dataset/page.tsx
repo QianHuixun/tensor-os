@@ -15,8 +15,8 @@ import { Card, CardContent } from "@/src/components/ui/card"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
-import { formatDateTime } from "@/src/utils/formatdatetime"
-import { formatFileSize } from "@/src/utils/formatfilesize"
+import { formatDateTime } from "@/src/lib/utils/formatdatetime"
+import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 
 export default function CreateDatasetPage() {
     // 数据上传

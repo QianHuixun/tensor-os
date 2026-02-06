@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/src/components/ui/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useDrag } from "@/src/app/hooks/useDrag"
-import { formatFileSize } from "@/src/utils/formatfilesize"
+import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 
 export default function ModelUploadPage() {
   const router = useRouter()

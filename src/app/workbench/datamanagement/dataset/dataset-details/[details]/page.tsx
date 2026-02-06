@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { ArrowLeft, Plus, MoreVertical, FileText, Info, Folder, AlertTriangle } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
-import { Dataset, FileItem } from "@/src/types"
+import { Dataset, FileItem } from "@/src/lib/types"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -24,8 +24,8 @@ import {
 } from "@/src/components/ui/alert-dialog"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
-import { formatFileSize } from "@/src/utils/formatfilesize"
-import { DatasetVersion } from "@/src/types"
+import { formatFileSize } from "@/src/lib/utils/formatfilesize"
+import { DatasetVersion } from "@/src/lib/types"
 
 export default function DatasetDetailsPage() {
     const router = useRouter()
@@ -464,26 +464,15 @@ export default function DatasetDetailsPage() {
                     try {
                         console.log(`正在执行 git revert，回退到版本 ${targetVersion.version} (commit: ${targetVersion.commitHash.substring(0, 7)})`)
                         
-                        const response = await fetch("/api/git/revert", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                            },
-                            body: JSON.stringify({
-                                giteaRepoUrl: dataset.giteaRepo.cloneUrl,
-                                owner: dataset.giteaRepo.owner,
-                                repo: dataset.giteaRepo.repo,
-                                targetCommitHash: targetVersion.commitHash,
-                            }),
+                        const { apiClient } = await import("@/src/lib/request/api")
+                        const result = await apiClient.post("/api/git/revert", {
+                            giteaRepoUrl: dataset.giteaRepo.cloneUrl,
+                            owner: dataset.giteaRepo.owner,
+                            repo: dataset.giteaRepo.repo,
+                            targetCommitHash: targetVersion.commitHash,
                         })
 
-                        if (!response.ok) {
-                            const errorData = await response.json().catch(() => ({ error: "未知错误" }))
-                            throw new Error(errorData.message || errorData.error || "Git revert 失败")
-                        }
-
-                        const result = await response.json()
-                        console.log("Git revert 成功:", result)
+                        console.log("Git revert 成功:", result.data)
                     } catch (revertError) {
                         console.error("Git revert 失败:", revertError)
                         const errorMessage = revertError instanceof Error ? revertError.message : "未知错误"

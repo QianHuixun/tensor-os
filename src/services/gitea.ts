@@ -1,6 +1,8 @@
 import { api } from "../lib/request/axios"
+import { apiClient } from "../lib/request/api"
 import { getGiteaEndpoint } from "@/src/lib/urls/urls"
 import { getToken } from "./auth"
+import { Repository, CreateRepositoryParams } from "@/src/lib/types/gitea"
 
 /**
  * 是否使用代理模式（通过 Next.js API 路由）
@@ -13,126 +15,39 @@ const USE_PROXY = typeof window !== "undefined" // 客户端使用代理，服�
  */
 async function proxyRequest(method: string, path: string, data?: any): Promise<any> {
     const url = `/api/gitea/proxy?path=${encodeURIComponent(path)}`
-    const response = await fetch(url, {
-        method,
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: data ? JSON.stringify(data) : undefined,
-    })
+    
+    try {
+        const response = await apiClient.request({
+            method: method as any,
+            url,
+            data: data ? data : undefined,
+        })
 
-    if (!response.ok) {
         // DELETE 请求可能返回 204 No Content，这是成功的
         if (method === "DELETE" && response.status === 204) {
             return
         }
-        
-        let error: any
-        try {
-            error = await response.json()
-        } catch {
-            error = { message: response.statusText }
+
+        // DELETE 请求可能返回 204 No Content，没有响应体
+        if (response.status === 204) {
+            return
         }
-        throw new Error(error.message || error.error || `请求失败: ${response.statusText}`)
-    }
 
-    // DELETE 请求可能返回 204 No Content，没有响应体
-    if (response.status === 204) {
-        return
+        // 返回响应数据
+        return response.data || {}
+    } catch (error: any) {
+        // 处理错误响应
+        if (error.response) {
+            // DELETE 请求可能返回 204 No Content，这是成功的
+            if (method === "DELETE" && error.response.status === 204) {
+                return
+            }
+            
+            const errorData = error.response.data || {}
+            throw new Error(errorData.message || errorData.error || `请求失败: ${error.response.statusText}`)
+        }
+        throw error
     }
-
-    // 尝试解析 JSON 响应
-    try {
-        return await response.json()
-    } catch {
-        // 如果没有 JSON 响应，返回空对象
-        return {}
-    }
-}
-
-/**
- * Gitea 创建仓库的请求参数
- * 参考: https://docs.gitea.com/api/1.25/#tag/repository/operation/createUserRepo
- */
-export interface CreateRepositoryParams {
-    /** 仓库名称（必填） */
-    name: string
-    /** 仓库描述 */
-    description?: string
-    /** 是否为私有仓库，默认为 false */
-    private?: boolean
-    /** 是否自动初始化仓库（创建 README），默认为 false */
-    auto_init?: boolean
-    /** Git 忽略文件模板 */
-    gitignores?: string
-    /** 许可证模板 */
-    license?: string
-    /** 默认分支名称，默认为 "main" */
-    default_branch?: string
-    /** 是否包含问题跟踪，默认为 true */
-    has_issues?: boolean
-    /** 是否包含 Wiki，默认为 true */
-    has_wiki?: boolean
-    /** 是否包含拉取请求，默认为 true */
-    has_pull_requests?: boolean
-    /** 是否包含项目，默认为 true */
-    has_projects?: boolean
-    /** 是否包含发布，默认为 true */
-    has_releases?: boolean
-}
-
-/**
- * Gitea 仓库信息响应
- */
-export interface Repository {
-    id: number
-    owner: {
-        id: number
-        login: string
-        full_name: string
-        email: string
-        avatar_url: string
-        language: string
-        is_admin: boolean
-        last_login: string
-        created: string
-        username: string
-    }
-    name: string
-    full_name: string
-    description: string
-    empty: boolean
-    private: boolean
-    fork: boolean
-    template: boolean
-    parent?: Repository
-    mirror: boolean
-    size: number
-    html_url: string
-    ssh_url: string
-    clone_url: string
-    original_url: string
-    website: string
-    stars_count: number
-    forks_count: number
-    watchers_count: number
-    open_issues_count: number
-    topics: string[]
-    archived: boolean
-    disabled: boolean
-    created_at: string
-    updated_at: string
-    permissions: {
-        admin: boolean
-        push: boolean
-        pull: boolean
-    }
-    has_issues: boolean
-    has_wiki: boolean
-    has_pull_requests: boolean
-    has_projects: boolean
-    has_releases: boolean
-    default_branch: string
 }
 
 /**
@@ -484,11 +399,10 @@ export const giteaService = {
         if (typeof window !== "undefined") {
             // 客户端：通过 Next.js API 代理下载
             try {
-                const response = await fetch(`/api/gitea/proxy?path=${encodeURIComponent(url)}&download=true`)
-                if (!response.ok) {
-                    throw new Error(`下载文件失败: ${response.statusText}`)
-                }
-                return response.blob()
+                const response = await apiClient.get(`/api/gitea/proxy?path=${encodeURIComponent(url)}&download=true`, {
+                    responseType: 'blob',
+                })
+                return response.data
             } catch (error) {
                 // 如果代理失败，尝试直接下载（可能会遇到 CORS）
                 console.warn("代理下载失败，尝试直接下载:", error)
@@ -496,11 +410,16 @@ export const giteaService = {
         }
 
         // 直接下载（服务端或代理失败时）
-        const response = await fetch(url)
-        if (!response.ok) {
-            throw new Error(`下载文件失败: ${response.statusText}`)
+        // 注意：服务端环境可能需要使用 axios 或 node-fetch
+        // 这里保持使用 axios，但需要配置正确的 baseURL
+        try {
+            const response = await apiClient.get(url, {
+                responseType: 'blob',
+            })
+            return response.data
+        } catch (error: any) {
+            throw new Error(`下载文件失败: ${error.message || error.response?.statusText || "未知错误"}`)
         }
-        return response.blob()
     },
 
     /**

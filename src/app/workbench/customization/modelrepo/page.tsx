@@ -10,8 +10,8 @@ import OutlinedCard from "@/src/components/card"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useRouter } from "next/navigation"
-import { Model } from "@/src/types"
-import { formatDateTime_year_month_day } from "@/src/utils/formatdatetime"
+import { Model } from "@/src/lib/types"
+import { formatDateTime_year_month_day } from "@/src/lib/utils/formatdatetime"
 
 export default function ModelRepoPage() {
   const router = useRouter()

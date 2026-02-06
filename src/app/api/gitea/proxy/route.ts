@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getGiteaEndpoint } from "@/src/lib/urls/urls"
+import axios from "axios"
 
 /**
  * 在服务端获取 Token（从环境变量）
@@ -23,19 +24,21 @@ export async function POST(request: NextRequest) {
 
         // 如果是下载请求，直接转发到目标 URL
         if (isDownload && apiPath) {
-            const response = await fetch(apiPath)
-            if (!response.ok) {
+            try {
+                const response = await axios.get(apiPath, {
+                    responseType: 'blob',
+                })
+                return new NextResponse(response.data, {
+                    headers: {
+                        "Content-Type": response.headers['content-type'] || "application/octet-stream",
+                    },
+                })
+            } catch (error: any) {
                 return NextResponse.json(
-                    { error: `下载失败: ${response.statusText}` },
-                    { status: response.status }
+                    { error: `下载失败: ${error.message || error.response?.statusText || "未知错误"}` },
+                    { status: error.response?.status || 500 }
                 )
             }
-            const blob = await response.blob()
-            return new NextResponse(blob, {
-                headers: {
-                    "Content-Type": blob.type || "application/octet-stream",
-                },
-            })
         }
 
         if (!apiPath) {
@@ -74,27 +77,26 @@ export async function POST(request: NextRequest) {
         const body = await request.json()
 
         // 转发请求到 Gitea API
-        const response = await fetch(fullUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `token ${token}`,
-            },
-            body: JSON.stringify(body),
-        })
+        try {
+            const response = await axios.post(fullUrl, body, {
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `token ${token}`,
+                },
+            })
 
-        // 检查响应状态
-        if (!response.ok) {
-            let errorData: any
-            try {
-                errorData = await response.json()
-            } catch {
-                errorData = { message: response.statusText }
-            }
+            return NextResponse.json(response.data, {
+                status: response.status,
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            })
+        } catch (error: any) {
+            const errorData = error.response?.data || { message: error.message || "未知错误" }
             
             console.error("Gitea API 请求失败:", {
-                status: response.status,
-                statusText: response.statusText,
+                status: error.response?.status,
+                statusText: error.response?.statusText,
                 url: fullUrl,
                 error: errorData
             })
@@ -102,24 +104,13 @@ export async function POST(request: NextRequest) {
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || response.statusText,
-                    status: response.status,
+                    message: errorData.message || errorData.error || error.response?.statusText,
+                    status: error.response?.status || 500,
                     details: errorData
                 },
-                { status: response.status }
+                { status: error.response?.status || 500 }
             )
         }
-
-        // 获取响应数据
-        const data = await response.json()
-
-        // 返回响应
-        return NextResponse.json(data, {
-            status: response.status,
-            headers: {
-                "Content-Type": "application/json",
-            },
-        })
     } catch (error) {
         console.error("Gitea API 代理错误:", error)
         return NextResponse.json(
@@ -170,26 +161,26 @@ export async function GET(request: NextRequest) {
 
         const fullUrl = `${giteaEndpoint}${apiPath}`
 
-        const response = await fetch(fullUrl, {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `token ${token}`,
-            },
-        })
+        try {
+            const response = await axios.get(fullUrl, {
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `token ${token}`,
+                },
+            })
 
-        // 检查响应状态
-        if (!response.ok) {
-            let errorData: any
-            try {
-                errorData = await response.json()
-            } catch {
-                errorData = { message: response.statusText }
-            }
+            return NextResponse.json(response.data, {
+                status: response.status,
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            })
+        } catch (error: any) {
+            const errorData = error.response?.data || { message: error.message || "未知错误" }
             
             console.error("Gitea API 请求失败:", {
-                status: response.status,
-                statusText: response.statusText,
+                status: error.response?.status,
+                statusText: error.response?.statusText,
                 url: fullUrl,
                 error: errorData
             })
@@ -197,22 +188,13 @@ export async function GET(request: NextRequest) {
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || response.statusText,
-                    status: response.status,
+                    message: errorData.message || errorData.error || error.response?.statusText,
+                    status: error.response?.status || 500,
                     details: errorData
                 },
-                { status: response.status }
+                { status: error.response?.status || 500 }
             )
         }
-
-        const data = await response.json()
-
-        return NextResponse.json(data, {
-            status: response.status,
-            headers: {
-                "Content-Type": "application/json",
-            },
-        })
     } catch (error) {
         console.error("Gitea API 代理错误:", error)
         return NextResponse.json(
@@ -263,27 +245,26 @@ export async function PUT(request: NextRequest) {
         const fullUrl = `${giteaEndpoint}${apiPath}`
         const body = await request.json()
 
-        const response = await fetch(fullUrl, {
-            method: "PUT",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `token ${token}`,
-            },
-            body: JSON.stringify(body),
-        })
+        try {
+            const response = await axios.put(fullUrl, body, {
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `token ${token}`,
+                },
+            })
 
-        // 检查响应状态
-        if (!response.ok) {
-            let errorData: any
-            try {
-                errorData = await response.json()
-            } catch {
-                errorData = { message: response.statusText }
-            }
+            return NextResponse.json(response.data, {
+                status: response.status,
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            })
+        } catch (error: any) {
+            const errorData = error.response?.data || { message: error.message || "未知错误" }
             
             console.error("Gitea API 请求失败:", {
-                status: response.status,
-                statusText: response.statusText,
+                status: error.response?.status,
+                statusText: error.response?.statusText,
                 url: fullUrl,
                 error: errorData
             })
@@ -291,22 +272,13 @@ export async function PUT(request: NextRequest) {
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || response.statusText,
-                    status: response.status,
+                    message: errorData.message || errorData.error || error.response?.statusText,
+                    status: error.response?.status || 500,
                     details: errorData
                 },
-                { status: response.status }
+                { status: error.response?.status || 500 }
             )
         }
-
-        const data = await response.json()
-
-        return NextResponse.json(data, {
-            status: response.status,
-            headers: {
-                "Content-Type": "application/json",
-            },
-        })
     } catch (error) {
         console.error("Gitea API 代理错误:", error)
         return NextResponse.json(
@@ -356,31 +328,42 @@ export async function DELETE(request: NextRequest) {
 
         const fullUrl = `${giteaEndpoint}${apiPath}`
 
-        const response = await fetch(fullUrl, {
-            method: "DELETE",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `token ${token}`,
-            },
-        })
+        try {
+            const response = await axios.delete(fullUrl, {
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `token ${token}`,
+                },
+            })
 
-        // DELETE 请求可能返回 204 No Content
-        if (response.status === 204) {
-            return new NextResponse(null, { status: 204 })
-        }
-
-        // 检查响应状态
-        if (!response.ok) {
-            let errorData: any
-            try {
-                errorData = await response.json()
-            } catch {
-                errorData = { message: response.statusText }
+            // DELETE 请求可能返回 204 No Content
+            if (response.status === 204) {
+                return new NextResponse(null, { status: 204 })
             }
+
+            // 如果有响应数据，返回 JSON
+            if (response.data) {
+                return NextResponse.json(response.data, {
+                    status: response.status,
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                })
+            }
+
+            // 如果没有响应数据，返回空响应
+            return new NextResponse(null, { status: response.status })
+        } catch (error: any) {
+            // DELETE 请求可能返回 204 No Content，这是成功的
+            if (error.response?.status === 204) {
+                return new NextResponse(null, { status: 204 })
+            }
+
+            const errorData = error.response?.data || { message: error.message || "未知错误" }
             
             console.error("Gitea API 请求失败:", {
-                status: response.status,
-                statusText: response.statusText,
+                status: error.response?.status,
+                statusText: error.response?.statusText,
                 url: fullUrl,
                 error: errorData
             })
@@ -388,26 +371,12 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || response.statusText,
-                    status: response.status,
+                    message: errorData.message || errorData.error || error.response?.statusText,
+                    status: error.response?.status || 500,
                     details: errorData
                 },
-                { status: response.status }
+                { status: error.response?.status || 500 }
             )
-        }
-
-        // 尝试解析响应（如果有内容）
-        try {
-            const data = await response.json()
-            return NextResponse.json(data, {
-                status: response.status,
-                headers: {
-                    "Content-Type": "application/json",
-                },
-            })
-        } catch {
-            // 如果没有 JSON 响应，返回空响应
-            return new NextResponse(null, { status: response.status })
         }
     } catch (error) {
         console.error("Gitea API 代理错误:", error)

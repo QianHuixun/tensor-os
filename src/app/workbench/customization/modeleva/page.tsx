@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Plus, Search, RefreshCw, MoreVertical, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
-import { EvaluationTask } from "@/src/types"
+import { EvaluationTask } from "@/src/lib/types"
 
 export default function ModelEvaluationPage() {
     const [filterTab, setFilterTab] = useState<"all" | "myCreated">("all")

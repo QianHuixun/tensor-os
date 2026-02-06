@@ -17,7 +17,7 @@ import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import ReactMarkdown from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import rehypeRaw from "rehype-raw"
-import { FileNode, FileItem, Model } from "@/src/types"
+import { FileNode, FileItem, Model } from "@/src/lib/types"
 
 type TabType = "introduction" | "files"
 

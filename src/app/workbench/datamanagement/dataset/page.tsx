@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Plus, Search, RefreshCw, MoreVertical, HelpCircle, Trash2 } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
-import { Dataset } from "@/src/types"
+import { Dataset } from "@/src/lib/types"
 import Link from "next/link"
 import {
   DropdownMenu,
