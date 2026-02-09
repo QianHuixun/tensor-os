@@ -122,4 +122,11 @@
   body {
     @apply bg-background text-foreground;
   }
+  
+  /* 调整侧边栏位置，从导航栏下方开始 */
+  [data-slot="sidebar-container"] {
+    top: 4rem !important; 
+    /* 64px = 导航栏高度 */
+    height: calc(100vh - 4rem) !important;
+  }
 }

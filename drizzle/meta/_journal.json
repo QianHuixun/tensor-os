@@ -8,6 +8,13 @@
       "when": 1769657767660,
       "tag": "0000_eminent_natasha_romanoff",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1770616913509,
+      "tag": "0001_lovely_vision",
+      "breakpoints": true
     }
   ]
 }

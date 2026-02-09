@@ -1,4 +1,4 @@
-import type { StorageConfig } from '../types';
+import type { StorageConfig } from '@/src/lib/types/storage';
 
 /**
  * Get storage configuration from environment variables
@@ -14,7 +14,7 @@ export function getStorageConfig(): StorageConfig {
   // For server-side, try NEXT_PUBLIC_ first, then fallback to regular env vars
   const getEnv = (key: string, publicKey: string, isCredential: boolean = false): string | undefined => {
     // Always try NEXT_PUBLIC_ first (works in both client and server)
-    const publicValue = (process.env as any)[publicKey];
+    const publicValue = process.env[publicKey as keyof NodeJS.ProcessEnv];
     if (publicValue) {
       // Check if it's a placeholder value (for credentials)
       if (isCredential && (publicValue === 'your-access-key-id' || publicValue === 'your-secret-access-key')) {

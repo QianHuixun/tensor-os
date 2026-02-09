@@ -7,8 +7,8 @@ export default function OutlinedCard({
   modelName,
   createTime,
 }: {
-  modelName: String;
-  createTime: String;
+  modelName: string;
+  createTime: string;
 }) {
   return (
     <Box sx={{ minWidth: 275 }}>

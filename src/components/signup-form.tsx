@@ -62,9 +62,10 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       // 注册成功，自动登录并重定向
       router.push("/workbench/concept")
       router.refresh()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Registration error:", err)
-      setError(err?.message || "注册时发生错误，请稍后重试")
+      const message = err instanceof Error ? err.message : "注册时发生错误，请稍后重试"
+      setError(message)
       setIsLoading(false)
     }
   }

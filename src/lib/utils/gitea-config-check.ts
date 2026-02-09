@@ -4,14 +4,7 @@
  */
 import { getGiteaEndpoint } from "@/src/lib/urls/urls"
 import { getToken } from "@/src/services/auth"
-
-export interface GiteaConfigStatus {
-    giteaEndpoint: string | null
-    token: string | null
-    isValid: boolean
-    errors: string[]
-    warnings: string[]
-}
+import type { GiteaConfigStatus } from "@/src/lib/types/gitea"
 
 /**
  * 检查 Gitea 配置状态

@@ -21,7 +21,7 @@ import {
 } from "@/src/components/ui/dialog"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/app/storage/types"
+import type { StorageConfig } from "@/src/lib/types/storage"
 import { Dataset } from "@/src/lib/types"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { formatDateTime } from "@/src/lib/utils/formatdatetime"
@@ -218,7 +218,8 @@ export default function CreateNewVersionPage() {
 
                     const contentType = file.type || "application/jsonl"
                     // 获取文件的相对路径（如果是文件夹上传）
-                    const relativePath = (file as any).webkitRelativePath || file.name
+                    const fileWithPath = file as File & { webkitRelativePath?: string }
+                    const relativePath = fileWithPath.webkitRelativePath || file.name
                     
                     try {
                         // 上传文件到 S3，保留完整的文件夹结构和文件名
@@ -262,10 +263,10 @@ export default function CreateNewVersionPage() {
                 // 这里应该保存到对应的数据集，暂时保存到 localStorage
                 const existingVersions = JSON.parse(
                     localStorage.getItem("datasetVersions") || "[]"
-                )
+                ) as Array<{ datasetId?: string; version?: string }>
                 
                 // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
-                const hasV1 = existingVersions.some((v: any) => 
+                const hasV1 = existingVersions.some((v) => 
                     v.datasetId === dataset.id && v.version === "V1"
                 )
                 
@@ -354,8 +355,8 @@ export default function CreateNewVersionPage() {
 
                     setUploadProgress(100)
                     setCurrentUploadFile("Git push 完成")
-                } catch (fetchError: any) {
-                    if (fetchError.name === 'AbortError') {
+                } catch (fetchError: unknown) {
+                    if (fetchError instanceof Error && fetchError.name === "AbortError") {
                         throw new Error("Git 操作超时（10分钟），请检查网络连接或仓库大小")
                     }
                     throw fetchError
@@ -377,10 +378,10 @@ export default function CreateNewVersionPage() {
 
                     const existingVersions = JSON.parse(
                         localStorage.getItem("datasetVersions") || "[]"
-                    )
+                    ) as Array<{ datasetId?: string; version?: string }>
                     
                     // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
-                    const hasV1 = existingVersions.some((v: any) => 
+                    const hasV1 = existingVersions.some((v) => 
                         v.datasetId === dataset.id && v.version === "V1"
                     )
                     
@@ -622,7 +623,9 @@ export default function CreateNewVersionPage() {
                                             <input
                                                 ref={fileInputRef}
                                                 type="file"
-                                                {...({ webkitdirectory: "" } as any)}
+                                                {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement> & {
+                                                    webkitdirectory?: string
+                                                })}
                                                 multiple
                                                 accept=".jsonl"
                                                 className="hidden"
@@ -653,7 +656,8 @@ export default function CreateNewVersionPage() {
                                                 <div className="space-y-2">
                                                     {selectedFiles.map((file, index) => {
                                                         // 获取文件的相对路径（如果是文件夹上传）
-                                                        const relativePath = (file as any).webkitRelativePath || file.name
+                                                        const fileWithPath = file as File & { webkitRelativePath?: string }
+                                                        const relativePath = fileWithPath.webkitRelativePath || file.name
                                                         const displayPath = relativePath !== file.name ? relativePath : file.name
                                                         
                                                         return (

@@ -1,7 +1,7 @@
-export default function ConceptPage() {
+export default function MyFavoritesPage() {
     return (
         <div>
-            <h1>概念页</h1>
+            <h1>我的收藏</h1>
             {/* 你的页面内容 */}
         </div>
     )

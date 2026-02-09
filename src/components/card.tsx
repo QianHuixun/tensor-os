@@ -9,8 +9,8 @@ export default function OutlinedCard({
   onDelete,
   onClick,
 }: {
-  modelName: String;
-  createTime: String;
+  modelName: string;
+  createTime: string;
   onDelete?: () => void;
   onClick?: () => void;
 }) {

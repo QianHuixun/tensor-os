@@ -1,14 +1,14 @@
+"use client"
+
 import * as React from "react"
 import { 
   ChevronRight, 
   LayoutDashboard, 
-  Rocket, 
   Sliders, 
   Box, 
   FlaskConical, 
   FileText, 
   Database,
-  FileQuestion
 } from "lucide-react"
 
 import {
@@ -28,27 +28,22 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/src/components/ui/sidebar"
-import { Tenali_Ramakrishna } from "next/font/google"
-import { IcBaselineCoPresent } from "@/src/components/icon/IcBaselineCoPresent"
+import { FavoriteButton } from "@/src/components/favorite-button"
+import { useFavoritesStore } from "@/src/lib/stores/favorites-store"
+import type { FavoriteItem } from "@/src/lib/types/favorites"
+import type { NavItem, NavGroup } from "@/src/lib/types/navigation"
 
 // This is sample data.
-const data = {
-  versions: ["1.0.1", "1.1.0-alpha", "2.0.0-beta1"],
+const data: { navMain: NavGroup[] } = {
   navMain: [
     {
-      title: "概念页",
+      title: "我的收藏",
       url: "#",
-      items: [
-        {
-          title: "概念页",
-          url: "/workbench/concept",
-          icon: FileQuestion,
-        },
-      ],
+      items: [],
     },
     {
       title: "数据准备",
-      url:"#",
+      url:"#", 
       items: [
         {
           title:"数据标注",
@@ -59,11 +54,6 @@ const data = {
           title:"数据处理",
           url:"/workbench/dataprepara/data-process",
           icon: FileText,
-        },
-        {
-          title:"标注团队",
-          url: "/workbench/dataprepara/labeling-team",
-          icon: IcBaselineCoPresent,
         },
       ]
     },
@@ -120,13 +110,56 @@ const data = {
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const { favorites, fetchFavorites } = useFavoritesStore()
+
+  // 组件挂载时获取收藏列表
+  React.useEffect(() => {
+    fetchFavorites()
+  }, [fetchFavorites])
+
+  // 图标名称到组件的映射
+  const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+    FileText,
+    LayoutDashboard,
+    Sliders,
+    Box,
+    FlaskConical,
+    Database,
+  }
+
+  // 构建导航数据，动态更新"我的收藏"
+  const navMain = React.useMemo(() => {
+    return data.navMain.map((item): NavGroup => {
+      if (item.title === "我的收藏") {
+        return {
+          ...item,
+          items: favorites.length > 0 
+            ? favorites.map((fav): NavItem => ({
+                title: fav.title,
+                url: fav.url,
+                icon: fav.icon ? iconMap[fav.icon] : undefined,
+                isActive: false,
+              }))
+            : [
+                {
+                  title: "暂无收藏",
+                  url: "#",
+                  isActive: false,
+                },
+              ],
+        }
+      }
+      return item
+    })
+  }, [favorites])
+
   return (
     <Sidebar {...props}>
       <SidebarHeader>
       </SidebarHeader>
       <SidebarContent className="gap-0">
         {/* We create a collapsible SidebarGroup for each parent. */}
-        {data.navMain.map((item) => (
+        {navMain.map((item) => (
           <Collapsible
             key={item.title}
             title={item.title}
@@ -148,12 +181,42 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <SidebarMenu>
                     {item.items.map((navItem) => {
                       const Icon = navItem.icon
+                      // 跳过空项和占位项
+                      if (!navItem.title || navItem.title === "暂无收藏" || !navItem.url || navItem.url === "#") {
+                        return (
+                          <SidebarMenuItem key={navItem.title || "empty"}>
+                            <SidebarMenuButton asChild disabled>
+                              <span className="flex items-center gap-2 text-base text-muted-foreground">
+                                {navItem.title}
+                              </span>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        )
+                      }
+                      
+                      // 获取图标名称（用于存储）
+                      const iconName = Object.keys(iconMap).find(
+                        (key) => iconMap[key] === navItem.icon
+                      ) || ""
+                      
+                      const favoriteItem: FavoriteItem = {
+                        title: navItem.title,
+                        url: navItem.url,
+                        icon: iconName,
+                        category: item.title,
+                      }
+
                       return (
                         <SidebarMenuItem key={navItem.title}>
-                          <SidebarMenuButton asChild isActive={navItem.isActive}>
-                            <a href={navItem.url} className="flex items-center gap-2 text-base">
+                          <SidebarMenuButton 
+                            asChild 
+                            isActive={navItem.isActive}
+                            className="group/item"
+                          >
+                            <a href={navItem.url} className="flex items-center gap-2 text-base w-full">
                               {Icon && <Icon className="h-5 w-5" />}
-                              <span>{navItem.title}</span>
+                              <span className="flex-1">{navItem.title}</span>
+                              <FavoriteButton item={favoriteItem} />
                             </a>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
@@ -170,3 +233,4 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </Sidebar>
   )
 }
+

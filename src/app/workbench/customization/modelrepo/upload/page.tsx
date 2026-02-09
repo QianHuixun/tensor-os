@@ -45,7 +45,8 @@ export default function ModelUploadPage() {
     const folderMap = new Map<string, { path: string; fileCount: number; totalSize: number }>()
     
     selectedFiles.forEach((file) => {
-      const relativePath = (file as any).webkitRelativePath || file.name
+      const fileWithPath = file as File & { webkitRelativePath?: string }
+      const relativePath = fileWithPath.webkitRelativePath || file.name
       
       if (relativePath.includes('/')) {
         // 提取根文件夹（第一个路径段）
@@ -148,7 +149,8 @@ export default function ModelUploadPage() {
             const contentType = file.type || "application/octet-stream"
             
             // 获取文件的相对路径（保留文件夹结构）
-            const relativePath = (file as any).webkitRelativePath || file.name
+            const fileWithPath = file as File & { webkitRelativePath?: string }
+            const relativePath = fileWithPath.webkitRelativePath || file.name
             
             // 上传文件到 S3，保留完整的文件夹结构和文件名
             // 将完整的相对路径（包括文件夹和文件名）作为 filename 传递
@@ -450,7 +452,9 @@ export default function ModelUploadPage() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      {...({ webkitdirectory: "" } as any)}
+                      {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement> & {
+                        webkitdirectory?: string
+                      })}
                       multiple
                       className="hidden"
                       onChange={handleFolderInputChange}

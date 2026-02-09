@@ -8,8 +8,8 @@ export default function Cardn2({
   modelName,
   createTime,
 }: {
-  modelName: String;
-  createTime: String;
+  modelName: string;
+  createTime: string;
 }) {
   return (
     <Box>

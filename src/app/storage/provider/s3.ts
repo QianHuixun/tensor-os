@@ -8,7 +8,7 @@ import {
   UploadError,
   type UploadFileParams,
   type UploadFileResult,
-} from '@/src/app/storage/types';
+} from '@/src/lib/types/storage';
 import { apiClient } from '@/src/lib/request/api';
 
 /**
@@ -21,8 +21,9 @@ function generateUUID(): string {
   }
   
   // Try to use global crypto.randomUUID() if available (Node.js 14.17+ or browser with global crypto)
-  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
-    return (crypto as any).randomUUID();
+  const globalCrypto = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (globalCrypto && typeof globalCrypto.randomUUID === 'function') {
+    return globalCrypto.randomUUID();
   }
   
   // Fallback: generate a UUID v4 using crypto.getRandomValues for better randomness
@@ -253,8 +254,12 @@ export class S3Provider implements StorageProvider {
   public async getFileContentByKey(fileKey: string): Promise<string> {
     try {
       const s3 = this.getS3Client();
-      // 使用类型断言，因为s3mini的类型定义可能不完整
-      const content = await (s3 as any).getObject(fileKey);
+      type S3MiniWithGetObject = s3mini & { getObject?: (key: string) => Promise<string | null> };
+      const s3WithGetObject = s3 as S3MiniWithGetObject;
+      if (typeof s3WithGetObject.getObject !== 'function') {
+        throw new StorageError('S3 client does not support getObject');
+      }
+      const content = await s3WithGetObject.getObject(fileKey);
       
       if (content === null) {
         throw new StorageError('File content is null');

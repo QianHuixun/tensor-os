@@ -2,6 +2,32 @@ import { NextRequest, NextResponse } from "next/server"
 import { getGiteaEndpoint } from "@/src/lib/urls/urls"
 import axios from "axios"
 
+import type { ErrorResponseData } from "@/src/lib/types/api"
+
+const normalizeErrorData = (data: unknown, fallbackMessage: string): ErrorResponseData => {
+    if (typeof data === "string") {
+        return { message: data }
+    }
+    if (data && typeof data === "object") {
+        return data as ErrorResponseData
+    }
+    return { message: fallbackMessage }
+}
+
+const getAxiosErrorInfo = (error: unknown) => {
+    if (axios.isAxiosError(error)) {
+        const status = error.response?.status
+        const statusText = error.response?.statusText
+        const data = normalizeErrorData(error.response?.data, error.message || "未知错误")
+        return { status, statusText, data }
+    }
+    return {
+        status: undefined,
+        statusText: undefined,
+        data: normalizeErrorData(undefined, error instanceof Error ? error.message : "未知错误"),
+    }
+}
+
 /**
  * 在服务端获取 Token（从环境变量）
  */
@@ -33,10 +59,11 @@ export async function POST(request: NextRequest) {
                         "Content-Type": response.headers['content-type'] || "application/octet-stream",
                     },
                 })
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const { status, statusText, data } = getAxiosErrorInfo(error)
                 return NextResponse.json(
-                    { error: `下载失败: ${error.message || error.response?.statusText || "未知错误"}` },
-                    { status: error.response?.status || 500 }
+                    { error: `下载失败: ${data.message || statusText || "未知错误"}` },
+                    { status: status || 500 }
                 )
             }
         }
@@ -91,24 +118,24 @@ export async function POST(request: NextRequest) {
                     "Content-Type": "application/json",
                 },
             })
-        } catch (error: any) {
-            const errorData = error.response?.data || { message: error.message || "未知错误" }
+        } catch (error: unknown) {
+            const { status, statusText, data } = getAxiosErrorInfo(error)
             
             console.error("Gitea API 请求失败:", {
-                status: error.response?.status,
-                statusText: error.response?.statusText,
+                status,
+                statusText,
                 url: fullUrl,
-                error: errorData
+                error: data
             })
             
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || error.response?.statusText,
-                    status: error.response?.status || 500,
-                    details: errorData
+                    message: data.message || data.error || statusText,
+                    status: status || 500,
+                    details: data
                 },
-                { status: error.response?.status || 500 }
+                { status: status || 500 }
             )
         }
     } catch (error) {
@@ -175,24 +202,24 @@ export async function GET(request: NextRequest) {
                     "Content-Type": "application/json",
                 },
             })
-        } catch (error: any) {
-            const errorData = error.response?.data || { message: error.message || "未知错误" }
+        } catch (error: unknown) {
+            const { status, statusText, data } = getAxiosErrorInfo(error)
             
             console.error("Gitea API 请求失败:", {
-                status: error.response?.status,
-                statusText: error.response?.statusText,
+                status,
+                statusText,
                 url: fullUrl,
-                error: errorData
+                error: data
             })
             
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || error.response?.statusText,
-                    status: error.response?.status || 500,
-                    details: errorData
+                    message: data.message || data.error || statusText,
+                    status: status || 500,
+                    details: data
                 },
-                { status: error.response?.status || 500 }
+                { status: status || 500 }
             )
         }
     } catch (error) {
@@ -259,24 +286,24 @@ export async function PUT(request: NextRequest) {
                     "Content-Type": "application/json",
                 },
             })
-        } catch (error: any) {
-            const errorData = error.response?.data || { message: error.message || "未知错误" }
+        } catch (error: unknown) {
+            const { status, statusText, data } = getAxiosErrorInfo(error)
             
             console.error("Gitea API 请求失败:", {
-                status: error.response?.status,
-                statusText: error.response?.statusText,
+                status,
+                statusText,
                 url: fullUrl,
-                error: errorData
+                error: data
             })
             
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || error.response?.statusText,
-                    status: error.response?.status || 500,
-                    details: errorData
+                    message: data.message || data.error || statusText,
+                    status: status || 500,
+                    details: data
                 },
-                { status: error.response?.status || 500 }
+                { status: status || 500 }
             )
         }
     } catch (error) {
@@ -353,29 +380,29 @@ export async function DELETE(request: NextRequest) {
 
             // 如果没有响应数据，返回空响应
             return new NextResponse(null, { status: response.status })
-        } catch (error: any) {
+        } catch (error: unknown) {
             // DELETE 请求可能返回 204 No Content，这是成功的
-            if (error.response?.status === 204) {
+            if (axios.isAxiosError(error) && error.response?.status === 204) {
                 return new NextResponse(null, { status: 204 })
             }
 
-            const errorData = error.response?.data || { message: error.message || "未知错误" }
+            const { status, statusText, data } = getAxiosErrorInfo(error)
             
             console.error("Gitea API 请求失败:", {
-                status: error.response?.status,
-                statusText: error.response?.statusText,
+                status,
+                statusText,
                 url: fullUrl,
-                error: errorData
+                error: data
             })
             
             return NextResponse.json(
                 {
                     error: "Gitea API 请求失败",
-                    message: errorData.message || errorData.error || error.response?.statusText,
-                    status: error.response?.status || 500,
-                    details: errorData
+                    message: data.message || data.error || statusText,
+                    status: status || 500,
+                    details: data
                 },
-                { status: error.response?.status || 500 }
+                { status: status || 500 }
             )
         }
     } catch (error) {

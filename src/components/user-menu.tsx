@@ -49,7 +49,7 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button className="flex items-center outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring rounded-full">
           <Avatar className="cursor-pointer hover:opacity-80 transition-opacity">
-            <AvatarImage src="/globe.svg" alt="用户" width={40} height={40}/>
+            <AvatarImage src="/globe.svg" alt="用户" />
           </Avatar>
         </button>
       </DropdownMenuTrigger>

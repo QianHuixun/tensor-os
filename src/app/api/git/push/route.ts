@@ -4,8 +4,14 @@ import { promisify } from "util"
 import * as fs from "fs/promises"
 import * as path from "path"
 import * as os from "os"
+import type { ExecResult, ExecError } from "@/src/lib/types/api"
 
 const execAsync = promisify(exec)
+
+const createTimeoutPromise = <T,>(timeoutMs: number, message: string) =>
+    new Promise<T>((_, reject) => {
+        setTimeout(() => reject(new Error(message)), timeoutMs)
+    })
 
 const GITEA_TOKEN = process.env.NEXT_PUBLIC_GITEA_TOKEN || null
 /**
@@ -75,7 +81,7 @@ export async function POST(request: NextRequest) {
                     await execAsync("git pull", { cwd: repoDir })
                     console.log("✓ Git pull 成功")
                     needClone = false
-                } catch (pullError) {
+                } catch {
                     // Pull 失败，删除目录并重新 clone
                     await fs.rm(repoDir, { recursive: true, force: true })
                 }
@@ -91,9 +97,10 @@ export async function POST(request: NextRequest) {
                     maxBuffer: 10 * 1024 * 1024, // 10MB buffer
                 })
                 
-                const timeoutPromise = new Promise((_, reject) => {
-                    setTimeout(() => reject(new Error("Git clone 超时（5分钟）")), 5 * 60 * 1000)
-                })
+                const timeoutPromise = createTimeoutPromise<ExecResult>(
+                    5 * 60 * 1000,
+                    "Git clone 超时（5分钟）"
+                )
                 
                 await Promise.race([clonePromise, timeoutPromise])
                 console.log("✓ Git clone 成功")
@@ -155,11 +162,12 @@ export async function POST(request: NextRequest) {
             )
             
             // 设置超时时间（5分钟）
-            const timeoutPromise = new Promise((_, reject) => {
-                setTimeout(() => reject(new Error("Git push 超时（5分钟）")), 5 * 60 * 1000)
-            })
+            const timeoutPromise = createTimeoutPromise<ExecResult>(
+                5 * 60 * 1000,
+                "Git push 超时（5分钟）"
+            )
             
-            const pushResult = await Promise.race([pushPromise, timeoutPromise]) as any
+            const pushResult = await Promise.race([pushPromise, timeoutPromise])
             console.log("✓ Git push 成功")
             if (pushResult.stdout) {
                 console.log(pushResult.stdout)
@@ -194,7 +202,7 @@ export async function POST(request: NextRequest) {
                 branch: currentBranch,
                 commitHash: commitHash, // 返回 commit hash
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             // 清理临时目录（即使出错）
             try {
                 await fs.rm(tempDir, { recursive: true, force: true })
@@ -203,37 +211,39 @@ export async function POST(request: NextRequest) {
             }
 
             console.error("Git 操作失败:", error)
+            const execError = error as ExecError
             console.error("错误详情:", {
-                message: error.message,
-                stdout: error.stdout,
-                stderr: error.stderr,
-                code: error.code,
+                message: execError.message,
+                stdout: execError.stdout,
+                stderr: execError.stderr,
+                code: execError.code,
             })
             
             // 提供更详细的错误信息
-            let errorMessage = error.message || String(error)
-            if (error.stderr) {
-                errorMessage += `\n错误输出: ${error.stderr}`
+            let errorMessage = execError.message || String(error)
+            if (execError.stderr) {
+                errorMessage += `\n错误输出: ${execError.stderr}`
             }
-            if (error.stdout) {
-                errorMessage += `\n标准输出: ${error.stdout}`
+            if (execError.stdout) {
+                errorMessage += `\n标准输出: ${execError.stdout}`
             }
             
             return NextResponse.json(
                 {
                     error: "Git 操作失败",
                     message: errorMessage,
-                    stdout: error.stdout,
-                    stderr: error.stderr,
-                    code: error.code,
+                    stdout: execError.stdout,
+                    stderr: execError.stderr,
+                    code: execError.code,
                 },
                 { status: 500 }
             )
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("处理请求失败:", error)
+        const errorMessage = error instanceof Error ? error.message : String(error)
         return NextResponse.json(
-            { error: "处理请求失败", message: error.message || String(error) },
+            { error: "处理请求失败", message: errorMessage },
             { status: 500 }
         )
     }

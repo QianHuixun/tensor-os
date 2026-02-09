@@ -120,12 +120,12 @@ export default function ModelRepoPage() {
       }
 
       // 如果是公共链接匹配的模型，需要从 Gitea 删除仓库
-      if (modelToDelete.uploadType === "link" && (modelToDelete as any).giteaRepo) {
+      if (modelToDelete.uploadType === "link" && modelToDelete.giteaRepo) {
         try {
           // 导入 Gitea 服务
           const { giteaService } = await import("@/src/services/gitea")
           
-          const giteaRepo = (modelToDelete as any).giteaRepo
+          const giteaRepo = modelToDelete.giteaRepo
           if (giteaRepo.owner && giteaRepo.repo) {
             await giteaService.deleteRepository(giteaRepo.owner, giteaRepo.repo)
             console.log("✓ Gitea 仓库删除成功:", `${giteaRepo.owner}/${giteaRepo.repo}`)

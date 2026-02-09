@@ -14,8 +14,8 @@ export default function Cardn1({
   onDelete,
   onClick,
 }: {
-  modelName: String;
-  createTime: String;
+  modelName: string;
+  createTime: string;
   onDelete?: () => void;
   onClick?: () => void;
 }) {

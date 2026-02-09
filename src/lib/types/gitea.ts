@@ -85,3 +85,53 @@ export interface CreateRepositoryParams {
     /** 是否包含发布，默认为 true */
     has_releases?: boolean
 }
+
+/**
+ * Gitea 仓库内容文件类型
+ */
+export interface RepoContentFile {
+  type: "file"
+  name: string
+  path: string
+  size?: number
+  html_url?: string
+  download_url?: string
+}
+
+/**
+ * Gitea 仓库内容目录类型
+ */
+export interface RepoContentDir {
+  type: "dir"
+  name: string
+  path: string
+}
+
+/**
+ * Gitea 配置状态
+ */
+export interface GiteaConfigStatus {
+  giteaEndpoint: string | null
+  token: string | null
+  isValid: boolean
+  errors: string[]
+  warnings: string[]
+}
+
+/**
+ * Gitea Hook 返回值类型
+ */
+export interface UseGiteaRepositoryReturn {
+  /** 创建仓库 */
+  createRepository: (params: CreateRepositoryParams) => Promise<Repository>
+  /** 获取用户仓库列表 */
+  getUserRepositories: () => Promise<Repository[]>
+  /** 获取指定仓库信息 */
+  getRepository: (owner: string, repo: string) => Promise<Repository>
+  /** 删除仓库 */
+  deleteRepository: (owner: string, repo: string) => Promise<void>
+  /** 加载状态 */
+  loading: boolean
+  /** 错误信息 */
+  error: Error | null
+}

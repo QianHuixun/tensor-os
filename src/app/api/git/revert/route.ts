@@ -6,6 +6,7 @@ import * as path from "path"
 import * as os from "os"
 
 const execAsync = promisify(exec)
+import type { ExecError } from "@/src/lib/types/api"
 
 /**
  * 获取服务器端的 Gitea token（从环境变量）
@@ -123,7 +124,7 @@ export async function POST(request: NextRequest) {
                 branch: currentBranch,
                 commitHash: commitHash, // 返回回退后的 commit hash
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             // 清理临时目录（即使出错）
             try {
                 await fs.rm(tempDir, { recursive: true, force: true })
@@ -132,20 +133,22 @@ export async function POST(request: NextRequest) {
             }
 
             console.error("Git revert 操作失败:", error)
+            const execError = error as ExecError
             return NextResponse.json(
                 {
                     error: "Git revert 操作失败",
-                    message: error.message || String(error),
-                    stdout: error.stdout,
-                    stderr: error.stderr,
+                    message: execError.message || String(error),
+                    stdout: execError.stdout,
+                    stderr: execError.stderr,
                 },
                 { status: 500 }
             )
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("处理请求失败:", error)
+        const errorMessage = error instanceof Error ? error.message : String(error)
         return NextResponse.json(
-            { error: "处理请求失败", message: error.message || String(error) },
+            { error: "处理请求失败", message: errorMessage },
             { status: 500 }
         )
     }

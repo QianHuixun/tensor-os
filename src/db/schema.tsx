@@ -265,6 +265,37 @@ export const accountRelations = relations(account, ({ one }) => ({
   }),
 }));
 
+// 收藏表定义
+export const favorites = pgTable(
+  "favorites",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    icon: text("icon"),
+    category: text("category").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("favorites_userId_idx").on(table.userId),
+    index("favorites_url_idx").on(table.url),
+  ]
+);
+
+export const favoritesRelations = relations(favorites, ({ one }) => ({
+  user: one(user, {
+    fields: [favorites.userId],
+    references: [user.id],
+  }),
+}));
+
 // 模型仓库表定义
 export const modelRepo = pgTable("model_repo", {
   id: text("id").primaryKey(),

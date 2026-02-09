@@ -6,19 +6,8 @@ import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card"
 
-interface FineTuningTask {
-    id: string
-    name: string
-    description: string
-    status: "运行中" | "已完成" | "失败" | "待运行"
-    modelProduct: string
-    baseModel: string
-    trainingMethod: string
-    tags: string[]
-    createTime: string
-    runtime: string
-    creator: string
-}
+import type { FineTuningTask } from "@/src/lib/types/finetuning"
+
 
 export default function FineTuningPage() {
     const [showTutorial, setShowTutorial] = useState(true)
@@ -286,14 +275,14 @@ export default function FineTuningPage() {
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap gap-1">
-                                                {task.tags.map((tag, index) => (
+                                                {task.tags?.map((tag, index) => (
                                                     <span
                                                         key={index}
                                                         className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded"
                                                     >
                                                         {tag}
                                                     </span>
-                                                ))}
+                                                )) || <span className="text-xs text-gray-400">-</span>}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">

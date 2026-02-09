@@ -1,15 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  distDir: process.env.PLAYWRIGHT_TEST === "true" ? ".next-playwright" : ".next",
   async redirects() {
     return [
       {
-        source: '/',
-        destination: '/workbench/concept',
+        source: "/",
+        destination: "/workbench/concept",
         permanent: false,
       },
-    ]
+    ];
   },
 };
 

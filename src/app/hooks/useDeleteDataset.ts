@@ -206,7 +206,7 @@ String(error) }
                 }
             }
         }
-    },[setDatasets])
+    },[datasets, setDatasets])
 
     return {
         handleDeleteDataset

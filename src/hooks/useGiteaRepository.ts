@@ -1,21 +1,6 @@
 import { useState, useCallback } from "react"
 import { giteaService, CreateRepositoryParams, Repository } from "@/src/services/gitea"
-
-interface UseGiteaRepositoryReturn {
-    /** 创建仓库 */
-    createRepository: (params: CreateRepositoryParams) => Promise<Repository>
-    /** 获取用户仓库列表 */
-    getUserRepositories: () => Promise<Repository[]>
-    /** 获取指定仓库信息 */
-    getRepository: (owner: string, repo: string) => Promise<Repository>
-    /** 删除仓库 */
-    deleteRepository: (owner: string, repo: string) => Promise<void>
-    /** 加载状态 */
-    loading: boolean
-    /** 错误信息 */
-    error: Error | null
-}
-
+import type { UseGiteaRepositoryReturn } from "@/src/lib/types/gitea"
 /**
  * Gitea 仓库管理 Hook
  * 
