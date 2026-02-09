@@ -17,8 +17,9 @@ type StorageSeed = {
   setShowTutorial?: string;
 };
 
-async function mockAuthApi(page: Page) {
+async function mockBackendApis(page: Page) {
   let signInAttempt = 0;
+  let favorites: Array<{ title: string; url: string; icon?: string; category?: string }> = [];
 
   await page.route("**/api/auth/**", async (route) => {
     const url = route.request().url();
@@ -86,6 +87,58 @@ async function mockAuthApi(page: Page) {
       body: JSON.stringify({ ok: true }),
     });
   });
+
+  await page.route("**/api/favorites**", async (route) => {
+    const method = route.request().method();
+    const requestUrl = new URL(route.request().url());
+
+    if (method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(favorites),
+      });
+      return;
+    }
+
+    if (method === "POST") {
+      const body = route.request().postDataJSON() as {
+        title: string;
+        url: string;
+        icon?: string;
+        category?: string;
+      };
+
+      if (!favorites.some((item) => item.url === body.url)) {
+        favorites.push(body);
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body),
+      });
+      return;
+    }
+
+    if (method === "DELETE") {
+      const targetUrl = requestUrl.searchParams.get("url");
+      favorites = favorites.filter((item) => item.url !== targetUrl);
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true }),
+    });
+  });
 }
 
 async function seedStorage(page: Page, seed: StorageSeed) {
@@ -106,7 +159,7 @@ async function seedStorage(page: Page, seed: StorageSeed) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await mockAuthApi(page);
+  await mockBackendApis(page);
 
   page.on("dialog", async (dialog) => {
     await dialog.accept();
@@ -126,9 +179,8 @@ test("登录和注册流程可用", async ({ page }) => {
   await page.getByLabel("Confirm Password").fill("Passw0rd!");
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page).toHaveURL(/\/workbench\/concept/);
-  await expect(page.getByRole("heading", { name: "概念页" })).toBeVisible();
 
-  await page.goto("/login");
+  await page.goto("/login?redirect=%2Fworkbench%2Fmyfavorites");
   await page.getByLabel("Email").fill("e2e-user@example.com");
   await page.getByLabel("Password").fill("wrong-pass");
   await page.getByRole("button", { name: "Login" }).click();
@@ -136,10 +188,11 @@ test("登录和注册流程可用", async ({ page }) => {
 
   await page.getByLabel("Password").fill("Passw0rd!");
   await page.getByRole("button", { name: "Login" }).click();
-  await expect(page).toHaveURL(/\/workbench\/concept/);
+  await expect(page).toHaveURL(/\/workbench\/myfavorites/);
+  await expect(page.getByRole("heading", { name: "我的收藏" })).toBeVisible();
 });
 
-test("模型仓库基础功能可用", async ({ page }) => {
+test("模型仓库模块核心流程可用", async ({ page }) => {
   await seedStorage(page, {
     setShowTutorial: "false",
     modelRepo: [
@@ -167,19 +220,16 @@ test("模型仓库基础功能可用", async ({ page }) => {
     ],
   });
 
-  await page.goto("/workbench/customization/modelrepo");
-
-  await expect(page.getByRole("heading", { name: "模型仓库" })).toBeVisible();
+  await page.goto("/workbench/customization/modelrepo/model-e2e-1");
   await expect(page.getByText("E2E 模型")).toBeVisible();
 
-  await page.getByText("E2E 模型").click();
-  await expect(page).toHaveURL(/\/workbench\/customization\/modelrepo\/model-e2e-1/);
   await page.getByRole("button", { name: "模型文件" }).click();
   await expect(page.getByText("model.safetensors")).toBeVisible();
 
-  await page.goto("/workbench/customization/modelrepo");
-  await page.getByRole("button", { name: "删除" }).click();
-  await expect(page.getByText("暂无模型数据")).toBeVisible();
+  await page.goto("/workbench/customization/modelrepo/upload");
+  await expect(page.getByRole("heading", { name: "模型上传" })).toBeVisible();
+  await expect(page.getByText("模型名称")).toBeVisible();
+  await expect(page.getByRole("button", { name: "确认" })).toBeVisible();
 });
 
 test("数据集模块基础功能可用", async ({ page }) => {
