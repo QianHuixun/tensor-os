@@ -16,6 +16,7 @@ import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
+import { getModels, replaceModels } from "@/src/services/metadata"
 
 export default function ModelUploadPage() {
   const router = useRouter()
@@ -116,9 +117,7 @@ export default function ModelUploadPage() {
     setIsUploading(true)
 
     // 获取现有的模型列表
-    const existingModels = JSON.parse(
-      localStorage.getItem("modelRepo") || "[]"
-    )
+    const existingModels = await getModels()
 
     try {
       // 为每个文件创建一个模型条目
@@ -196,10 +195,7 @@ export default function ModelUploadPage() {
             createdAt: new Date().toISOString(),
           }
 
-          localStorage.setItem(
-            "modelRepo",
-            JSON.stringify([...existingModels, newModel])
-          )
+          await replaceModels([...existingModels, newModel])
         }
       } else if (uploadType === "link" && processedPublicLink) {
         // 公共链接匹配：创建 Gitea 仓库并上传文件
@@ -259,10 +255,7 @@ export default function ModelUploadPage() {
               },
             }
 
-            localStorage.setItem(
-              "modelRepo",
-              JSON.stringify([...existingModels, newModel])
-            )
+            await replaceModels([...existingModels, newModel])
 
             // 触发更新事件
             window.dispatchEvent(new Event("modelRepoUpdated"))
@@ -321,10 +314,7 @@ export default function ModelUploadPage() {
             },
         }
 
-        localStorage.setItem(
-          "modelRepo",
-          JSON.stringify([...existingModels, newModel])
-        )
+        await replaceModels([...existingModels, newModel])
 
           console.log("Gitea 仓库创建成功:", result.repository)
           console.log("上传的文件:", result.uploadedFiles)

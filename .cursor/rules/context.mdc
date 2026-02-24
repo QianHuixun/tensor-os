@@ -19,4 +19,4 @@ shadcn-ui/tailwindCSS/next/React/better-auth/playwright/drizzle/docker/postgresq
 9. Zustand must be used for project state management
 10. Each file must not contain more than 800 lines of code.
 11. Metadata should not be stored in localStorage and must instead be persisted in the database.
-12. All TypeScript interfaces must be centralized in the /lib/types directory.
+12. All TypeScript interfaces must be centralized in the src/lib/types directory.

@@ -8,6 +8,9 @@ import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { formatDateTime } from "@/src/lib/utils/formatdatetime"
+import type { Dataset, DatasetVersion } from "@/src/lib/types"
+import type { Repository } from "@/src/lib/types/gitea"
+import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
 import { BasicInfoCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/BasicInfoCard"
 import { DataFormatCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/DataFormatCard"
 import { UploadCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/UploadCard"
@@ -67,26 +70,310 @@ export default function CreateDatasetPage() {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  type GiteaService = typeof import("@/src/services/gitea").giteaService
 
+  const saveDatasetMetadata = async (newDataset: Dataset, newVersion: DatasetVersion) => {
+    const existingDatasets = await getDatasets()
+    await replaceDatasets([newDataset, ...existingDatasets])
+
+    const existingVersions = await getDatasetVersions()
+    await replaceDatasetVersions([...existingVersions, newVersion])
+  }
+
+  const buildRepoInfo = (repository: Repository) => ({
+    owner: repository.owner.username,
+    repo: repository.name,
+    htmlUrl: repository.html_url,
+    cloneUrl: repository.clone_url,
+  })
+
+  const buildDatasetPayload = (
+    datasetId: string,
+    formattedTime: string,
+    dataVolume: number,
+    extra: Partial<Pick<Dataset, "files" | "uploadType" | "publicLink" | "giteaRepo">>
+  ): Dataset => ({
+    id: datasetId,
+    name: datasetName.trim(),
+    dataFormat: getDataFormatDisplay({
+      dataUsage,
+      dataFormat,
+      textGenerationType,
+      visualUnderstandingType,
+      vectorizationType,
+    }),
+    latestVersion: version,
+    dataVolume,
+    updateTime: formattedTime,
+    createTime: formattedTime,
+    creator: "当前用户",
+    description: description.trim(),
+    ...extra,
+  })
+
+  const getCommitHash = async (
+    giteaService: GiteaService,
+    owner: string,
+    repo: string,
+    onStart?: () => void
+  ): Promise<string | null> => {
+    try {
+      onStart?.()
+      const branches = await giteaService.getBranches(owner, repo)
+      const mainBranch =
+        branches.find((branch) => branch.name === "main") ||
+        branches.find((branch) => branch.name === "master") ||
+        branches[0]
+
+      if (mainBranch?.commit?.id) {
+        console.log("✓ 获取 commit hash 成功:", mainBranch.commit.id)
+        return mainBranch.commit.id
+      }
+    } catch (error) {
+      console.warn("获取 commit hash 失败，将使用分支名称:", error)
+    }
+
+    return null
+  }
+
+  const completeDatasetCreation = async (newDataset: Dataset, newVersion: DatasetVersion) => {
+    await saveDatasetMetadata(newDataset, newVersion)
+    setShowProgressDialog(false)
+    window.dispatchEvent(new Event("datasetsUpdated"))
+    router.push("/workbench/datamanagement/dataset")
+  }
+
+  const createDatasetFromGitRepoLink = async (processedPublicLink: string, giteaService: GiteaService) => {
+    setUploadProgress(10)
+    setCurrentFile("正在迁移 Git 仓库到 Gitea...")
+
+    const result = await giteaService.createRepositoryWithFiles(
+      datasetName.toLowerCase().replace(/\s+/g, "-"),
+      `数据集仓库: ${datasetName}`,
+      [processedPublicLink],
+      {
+        private: false,
+        branch: "main",
+      },
+      (current, total) => {
+        setUploadProgress(30 + Math.round((current / total) * 70))
+        setCurrentFile(`正在迁移仓库... ${current}/${total}`)
+      }
+    )
+
+    setUploadProgress(100)
+    setCurrentFile("迁移完成")
+
+    const repoInfo = buildRepoInfo(result.repository)
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const commitHash = await getCommitHash(giteaService, repoInfo.owner, repoInfo.repo, () => {
+      setCurrentFile("正在获取版本信息...")
+    })
+
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, 0, {
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      giteaRepo: repoInfo,
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      commitHash: commitHash ?? undefined,
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      giteaRepo: repoInfo,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const createDatasetFromPublicFileLinks = async (processedPublicLink: string, giteaService: GiteaService) => {
+    setUploadProgress(10)
+    setCurrentFile("正在创建 Gitea 仓库...")
+
+    const result = await giteaService.createRepositoryWithFiles(
+      datasetName.toLowerCase().replace(/\s+/g, "-"),
+      `数据集仓库: ${datasetName}`,
+      [processedPublicLink],
+      {
+        private: false,
+        branch: "main",
+      },
+      (current, total) => {
+        const progress = 10 + Math.round((current / total) * 90)
+        setUploadProgress(progress)
+        setCurrentFile(`正在上传文件 ${current}/${total}...`)
+      }
+    )
+
+    setUploadProgress(100)
+    setCurrentFile("上传完成")
+
+    const repoInfo = buildRepoInfo(result.repository)
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const commitHash = await getCommitHash(giteaService, repoInfo.owner, repoInfo.repo)
+
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, result.uploadedFiles.length, {
+      uploadType: "link",
+      giteaRepo: repoInfo,
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      commitHash: commitHash ?? undefined,
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      files: result.uploadedFiles.map((file) => ({
+        fileName: file.path.split("/").pop() || file.path,
+        filePath: file.path,
+        fileSize: file.size || 0,
+        fileUrl: file.url || result.repository.html_url,
+        fileKey: file.path,
+      })),
+      giteaRepo: repoInfo,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const handleLinkUpload = async (processedPublicLink: string): Promise<boolean> => {
+    setShowProgressDialog(true)
+    setUploadProgress(0)
+    setCurrentFile("正在创建 Gitea 仓库...")
+
+    try {
+      const { giteaService } = await import("@/src/services/gitea")
+      const isGitRepo = processedPublicLink.endsWith(".git") || processedPublicLink.includes("/.git")
+
+      if (isGitRepo) {
+        await createDatasetFromGitRepoLink(processedPublicLink, giteaService)
+      } else {
+        await createDatasetFromPublicFileLinks(processedPublicLink, giteaService)
+      }
+
+      return true
+    } catch (error) {
+      console.error("创建 Gitea 仓库失败:", error)
+      setShowProgressDialog(false)
+
+      let errorMessage = "创建 Gitea 仓库失败\n\n"
+      if (error instanceof Error) {
+        errorMessage += `错误: ${error.message}\n\n`
+        if (error.message.includes("未配置") || error.message.includes("404")) {
+          errorMessage += "配置检查：\n"
+          errorMessage += "1. 请确保在 .env.local 文件中配置了以下环境变量：\n"
+          errorMessage += "   NEXT_PUBLIC_GITEA_API_URL=https://your-gitea-server.com\n"
+          errorMessage += "   NEXT_PUBLIC_GIT_TOKEN=your-access-token\n\n"
+          errorMessage += "2. 配置后请重启开发服务器\n"
+          errorMessage += "3. 确保 Gitea 服务器地址正确（不包含 /api/v1 路径）\n"
+        } else {
+          errorMessage += "请检查：\n"
+          errorMessage += "1. Gitea 服务器地址配置是否正确\n"
+          errorMessage += "2. Access Token 是否有效\n"
+          errorMessage += "3. 公共链接是否可以正常访问\n"
+        }
+      }
+
+      alert(errorMessage)
+      return false
+    }
+  }
+
+  const handleLocalUpload = async () => {
+    const storageConfig = getStorageConfig()
+    const s3Provider = new S3Provider(storageConfig)
+
+    setShowProgressDialog(true)
+    setUploadProgress(0)
+    setUploadedCount(0)
+
+    const uploadedFiles = []
+    const totalFiles = selectedFiles.length
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
+      setCurrentFile(file.name)
+
+      const contentType = file.type || "application/octet-stream"
+      const fileWithPath = file as File & { webkitRelativePath?: string }
+      const relativePath = fileWithPath.webkitRelativePath || file.name
+
+      const result = await s3Provider.uploadFile({
+        file,
+        filename: relativePath,
+        contentType,
+        folder: `datasets/${datasetName}`,
+      })
+
+      uploadedFiles.push({
+        fileName: file.name,
+        filePath: relativePath,
+        fileSize: file.size,
+        fileUrl: result.url,
+        fileKey: result.key,
+      })
+
+      const progress = Math.round(((i + 1) / totalFiles) * 100)
+      setUploadProgress(progress)
+      setUploadedCount(i + 1)
+    }
+
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, selectedFiles.length, {
+      files: uploadedFiles,
+      uploadType: "local",
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "local",
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      files: uploadedFiles,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const validateSubmit = (): string | null => {
     if (!datasetName.trim()) {
-      alert("请输入数据集名称")
-      return
+      return "请输入数据集名称"
     }
 
     if (!uploadType) {
-      alert("请选择上传方式")
-      return
+      return "请选择上传方式"
     }
 
     if (uploadType === "local" && selectedFiles.length === 0) {
-      alert("请上传数据集文件")
-      return
+      return "请上传数据集文件"
     }
 
     if (uploadType === "link" && !publicLink.trim()) {
-      alert("请输入公共链接地址")
+      return "请输入公共链接地址"
+    }
+
+    return null
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    const validateError = validateSubmit()
+    if (validateError) {
+      alert(validateError)
       return
     }
 
@@ -95,331 +382,14 @@ export default function CreateDatasetPage() {
     try {
       const processedPublicLink = publicLink.trim()
 
-      if (uploadType === "link" && processedPublicLink) {
-        setShowProgressDialog(true)
-        setUploadProgress(0)
-        setCurrentFile("正在创建 Gitea 仓库...")
-
-        try {
-          const { giteaService } = await import("@/src/services/gitea")
-
-          const isGitRepo = processedPublicLink.endsWith(".git") || processedPublicLink.includes("/.git")
-
-          if (isGitRepo) {
-            setUploadProgress(10)
-            setCurrentFile("正在迁移 Git 仓库到 Gitea...")
-
-            const result = await giteaService.createRepositoryWithFiles(
-              datasetName.toLowerCase().replace(/\s+/g, "-"),
-              `数据集仓库: ${datasetName}`,
-              [processedPublicLink],
-              {
-                private: false,
-                branch: "main",
-              },
-              (current, total) => {
-                setUploadProgress(30 + Math.round((current / total) * 70))
-                setCurrentFile(`正在迁移仓库... ${current}/${total}`)
-              }
-            )
-
-            setUploadProgress(100)
-            setCurrentFile("迁移完成")
-
-            let commitHash: string | null = null
-            try {
-              setCurrentFile("正在获取版本信息...")
-              const branches = await giteaService.getBranches(
-                result.repository.owner.username,
-                result.repository.name
-              )
-              const mainBranch =
-                branches.find((b) => b.name === "main") ||
-                branches.find((b) => b.name === "master") ||
-                branches[0]
-              if (mainBranch && mainBranch.commit) {
-                commitHash = mainBranch.commit.id
-                console.log("✓ 获取 commit hash 成功:", commitHash)
-              }
-            } catch (error) {
-              console.warn("获取 commit hash 失败，将使用分支名称:", error)
-            }
-
-            const datasetId = generateDatasetId()
-            const now = new Date()
-            const formattedTime = formatDateTime(now)
-
-            const newDataset = {
-              id: datasetId,
-              name: datasetName.trim(),
-              dataFormat: getDataFormatDisplay({
-                dataUsage,
-                dataFormat,
-                textGenerationType,
-                visualUnderstandingType,
-                vectorizationType,
-              }),
-              latestVersion: version,
-              dataVolume: 0,
-              updateTime: formattedTime,
-              createTime: formattedTime,
-              creator: "当前用户",
-              description: description.trim(),
-              uploadType: "link" as const,
-              publicLink: processedPublicLink,
-              giteaRepo: {
-                owner: result.repository.owner.username,
-                repo: result.repository.name,
-                htmlUrl: result.repository.html_url,
-                cloneUrl: result.repository.clone_url,
-              },
-            }
-
-            const existingDatasets = JSON.parse(localStorage.getItem("datasets") || "[]")
-            const updatedDatasets = [newDataset, ...existingDatasets]
-            localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
-
-            const storedVersions = JSON.parse(localStorage.getItem("datasetVersions") || "[]")
-            const newVersion = {
-              datasetId: datasetId,
-              version: version,
-              description: description.trim(),
-              uploadType: "link" as const,
-              publicLink: processedPublicLink,
-              commitHash: commitHash,
-              createTime: formattedTime,
-              updateTime: formattedTime,
-              giteaRepo: {
-                owner: result.repository.owner.username,
-                repo: result.repository.name,
-                htmlUrl: result.repository.html_url,
-                cloneUrl: result.repository.clone_url,
-              },
-            }
-            storedVersions.push(newVersion)
-            localStorage.setItem("datasetVersions", JSON.stringify(storedVersions))
-
-            setShowProgressDialog(false)
-            window.dispatchEvent(new Event("datasetsUpdated"))
-            router.push("/workbench/datamanagement/dataset")
-            return
-          }
-
-          setUploadProgress(10)
-          setCurrentFile("正在创建 Gitea 仓库...")
-
-          const result = await giteaService.createRepositoryWithFiles(
-            datasetName.toLowerCase().replace(/\s+/g, "-"),
-            `数据集仓库: ${datasetName}`,
-            [processedPublicLink],
-            {
-              private: false,
-              branch: "main",
-            },
-            (current, total) => {
-              const progress = 10 + Math.round((current / total) * 90)
-              setUploadProgress(progress)
-              setCurrentFile(`正在上传文件 ${current}/${total}...`)
-            }
-          )
-
-          setUploadProgress(100)
-          setCurrentFile("上传完成")
-
-          const datasetId = generateDatasetId()
-          const now = new Date()
-          const formattedTime = formatDateTime(now)
-
-          const newDataset = {
-            id: datasetId,
-            name: datasetName.trim(),
-            dataFormat: getDataFormatDisplay({
-              dataUsage,
-              dataFormat,
-              textGenerationType,
-              visualUnderstandingType,
-              vectorizationType,
-            }),
-            latestVersion: version,
-            dataVolume: result.uploadedFiles.length,
-            updateTime: formattedTime,
-            createTime: formattedTime,
-            creator: "当前用户",
-            description: description.trim(),
-            uploadType: "link" as const,
-            giteaRepo: {
-              owner: result.repository.owner.username,
-              repo: result.repository.name,
-              htmlUrl: result.repository.html_url,
-              cloneUrl: result.repository.clone_url,
-            },
-          }
-
-          const existingDatasets = JSON.parse(localStorage.getItem("datasets") || "[]")
-          const updatedDatasets = [newDataset, ...existingDatasets]
-          localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
-
-          let commitHash: string | null = null
-          try {
-            const branches = await giteaService.getBranches(
-              result.repository.owner.username,
-              result.repository.name
-            )
-            const mainBranch =
-              branches.find((b) => b.name === "main") ||
-              branches.find((b) => b.name === "master") ||
-              branches[0]
-            if (mainBranch && mainBranch.commit) {
-              commitHash = mainBranch.commit.id
-              console.log("✓ 获取 commit hash 成功:", commitHash)
-            }
-          } catch (error) {
-            console.warn("获取 commit hash 失败，将使用分支名称:", error)
-          }
-
-          const storedVersions = JSON.parse(localStorage.getItem("datasetVersions") || "[]")
-          const newVersion = {
-            datasetId: datasetId,
-            version: version,
-            description: description.trim(),
-            uploadType: "link" as const,
-            publicLink: processedPublicLink,
-            commitHash: commitHash,
-            createTime: formattedTime,
-            updateTime: formattedTime,
-            files: result.uploadedFiles.map((file) => ({
-              fileName: file.path.split("/").pop() || file.path,
-              filePath: file.path,
-              fileSize: file.size || 0,
-              fileUrl: file.url || result.repository.html_url,
-              fileKey: file.path,
-            })),
-            giteaRepo: {
-              owner: result.repository.owner.username,
-              repo: result.repository.name,
-              htmlUrl: result.repository.html_url,
-              cloneUrl: result.repository.clone_url,
-            },
-          }
-          storedVersions.push(newVersion)
-          localStorage.setItem("datasetVersions", JSON.stringify(storedVersions))
-
-          setShowProgressDialog(false)
-          window.dispatchEvent(new Event("datasetsUpdated"))
-          router.push("/workbench/datamanagement/dataset")
-          return
-        } catch (error) {
-          console.error("创建 Gitea 仓库失败:", error)
-          setShowProgressDialog(false)
-
-          let errorMessage = "创建 Gitea 仓库失败\n\n"
-
-          if (error instanceof Error) {
-            errorMessage += `错误: ${error.message}\n\n`
-
-            if (error.message.includes("未配置") || error.message.includes("404")) {
-              errorMessage += "配置检查：\n"
-              errorMessage += "1. 请确保在 .env.local 文件中配置了以下环境变量：\n"
-              errorMessage += "   NEXT_PUBLIC_GITEA_API_URL=https://your-gitea-server.com\n"
-              errorMessage += "   NEXT_PUBLIC_GIT_TOKEN=your-access-token\n\n"
-              errorMessage += "2. 配置后请重启开发服务器\n"
-              errorMessage += "3. 确保 Gitea 服务器地址正确（不包含 /api/v1 路径）\n"
-            } else {
-              errorMessage += "请检查：\n"
-              errorMessage += "1. Gitea 服务器地址配置是否正确\n"
-              errorMessage += "2. Access Token 是否有效\n"
-              errorMessage += "3. 公共链接是否可以正常访问\n"
-            }
-          }
-
-          alert(errorMessage)
-          setIsUploading(false)
+      if (uploadType === "link") {
+        const success = await handleLinkUpload(processedPublicLink)
+        if (!success) {
           return
         }
+      } else {
+        await handleLocalUpload()
       }
-
-      const storageConfig = getStorageConfig()
-      const s3Provider = new S3Provider(storageConfig)
-
-      setShowProgressDialog(true)
-      setUploadProgress(0)
-      setUploadedCount(0)
-
-      const uploadedFiles = []
-      const totalFiles = selectedFiles.length
-
-      for (let i = 0; i < selectedFiles.length; i++) {
-        const file = selectedFiles[i]
-        setCurrentFile(file.name)
-
-        const contentType = file.type || "application/octet-stream"
-        const fileWithPath = file as File & { webkitRelativePath?: string }
-        const relativePath = fileWithPath.webkitRelativePath || file.name
-
-        const result = await s3Provider.uploadFile({
-          file: file,
-          filename: relativePath,
-          contentType: contentType,
-          folder: `datasets/${datasetName}`,
-        })
-
-        uploadedFiles.push({
-          fileName: file.name,
-          filePath: relativePath,
-          fileSize: file.size,
-          fileUrl: result.url,
-          fileKey: result.key,
-        })
-
-        const progress = Math.round(((i + 1) / totalFiles) * 100)
-        setUploadProgress(progress)
-        setUploadedCount(i + 1)
-      }
-
-      const datasetId = generateDatasetId()
-      const now = new Date()
-      const formattedTime = formatDateTime(now)
-
-      const newDataset = {
-        id: datasetId,
-        name: datasetName.trim(),
-        dataFormat: getDataFormatDisplay({
-          dataUsage,
-          dataFormat,
-          textGenerationType,
-          visualUnderstandingType,
-          vectorizationType,
-        }),
-        latestVersion: version,
-        dataVolume: selectedFiles.length,
-        updateTime: formattedTime,
-        createTime: formattedTime,
-        creator: "当前用户",
-        description: description.trim(),
-        files: uploadedFiles,
-        uploadType: "local" as const,
-      }
-
-      const existingDatasets = JSON.parse(localStorage.getItem("datasets") || "[]")
-      const updatedDatasets = [newDataset, ...existingDatasets]
-      localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
-
-      const storedVersions = JSON.parse(localStorage.getItem("datasetVersions") || "[]")
-      const newVersion = {
-        datasetId: datasetId,
-        version: version,
-        description: description.trim(),
-        uploadType: "local" as const,
-        createTime: formattedTime,
-        updateTime: formattedTime,
-        files: uploadedFiles,
-      }
-      storedVersions.push(newVersion)
-      localStorage.setItem("datasetVersions", JSON.stringify(storedVersions))
-
-      setShowProgressDialog(false)
-      window.dispatchEvent(new Event("datasetsUpdated"))
-      router.push("/workbench/datamanagement/dataset")
     } catch (error) {
       console.error("上传文件失败:", error)
       setShowProgressDialog(false)

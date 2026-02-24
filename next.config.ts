@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/",
-        destination: "/workbench/concept",
+        destination: "/workbench/dataprepara/data-labeling",
         permanent: false,
       },
     ];

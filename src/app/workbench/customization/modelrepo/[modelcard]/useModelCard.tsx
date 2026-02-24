@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { FileItem, FileNode, Model } from "@/src/lib/types"
+import { getModels } from "@/src/services/metadata"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { isImageFile, isTextFile } from "@/src/app/workbench/customization/modelrepo/[modelcard]/utils"
 
@@ -241,15 +242,13 @@ export function useModelCard(modelId: string) {
 
   useEffect(() => {
     const loadModelData = async () => {
-      const storedModels = localStorage.getItem("modelRepo")
-      if (storedModels) {
-        try {
-          const models: Model[] = JSON.parse(storedModels)
-          const foundModel = models.find((m) => m.id === modelId)
-          if (foundModel) {
-            setModel(foundModel)
+      try {
+        const models: Model[] = await getModels()
+        const foundModel = models.find((m) => m.id === modelId)
+        if (foundModel) {
+          setModel(foundModel)
 
-            if (foundModel.uploadType === "link" && foundModel.giteaRepo) {
+          if (foundModel.uploadType === "link" && foundModel.giteaRepo) {
               const { giteaService } = await import("@/src/services/gitea")
               try {
                 const branchList = await giteaService.getBranches(
@@ -318,9 +317,8 @@ export function useModelCard(modelId: string) {
               }
             }
           }
-        } catch (error) {
-          console.error("Failed to parse models:", error)
-        }
+      } catch (error) {
+        console.error("Failed to load models:", error)
       }
     }
 

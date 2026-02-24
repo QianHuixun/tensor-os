@@ -49,7 +49,7 @@ export function LoginForm({
       }
 
       // 登录成功，重定向
-      const redirect = searchParams.get("redirect") || "/workbench/concept"
+      const redirect = searchParams.get("redirect") || "/workbench/dataprepara/data-labeling"
       router.push(redirect)
       router.refresh()
     } catch (err) {

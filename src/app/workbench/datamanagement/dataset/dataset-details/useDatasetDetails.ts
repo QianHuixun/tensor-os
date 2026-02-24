@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Dataset, FileItem } from "@/src/lib/types"
-import { DatasetVersion } from "@/src/lib/types"
+import type { Dataset, DatasetVersion, FileItem } from "@/src/lib/types"
+import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 
@@ -80,48 +80,40 @@ export function useDatasetDetails(datasetId: string) {
 
     let foundDataset: Dataset | null = null
 
-    const storedDatasets = localStorage.getItem("datasets")
-    if (storedDatasets) {
-      try {
-        const datasets: Dataset[] = JSON.parse(storedDatasets)
-        foundDataset = datasets.find((d) => d.id === datasetId) || null
-        if (foundDataset) {
-          setDataset(foundDataset)
-        } else {
-          alert("未找到数据集")
-          router.back()
-          return
-        }
-      } catch (error) {
-        console.error("Failed to parse datasets:", error)
+    try {
+      const datasets = await getDatasets()
+      foundDataset = datasets.find((d) => d.id === datasetId) || null
+      if (foundDataset) {
+        setDataset(foundDataset)
+      } else {
+        alert("未找到数据集")
         router.back()
         return
       }
-    } else {
-      alert("未找到数据集")
+    } catch (error) {
+      console.error("Failed to load datasets metadata:", error)
       router.back()
       return
     }
 
     if (!foundDataset) return
 
-    const storedVersions = localStorage.getItem("datasetVersions")
-    if (storedVersions) {
-      try {
-        const allVersions: DatasetVersion[] = JSON.parse(storedVersions)
-        const datasetVersions = allVersions.filter((v) => {
-          if (v.datasetId) {
-            return v.datasetId === datasetId
+    try {
+      const allVersions = await getDatasetVersions()
+      const datasetVersions = allVersions.filter((v) => {
+        if (v.datasetId) {
+          return v.datasetId === datasetId
+        }
+        if (v.uploadType === "local" && v.files && v.files.length > 0) {
+          const firstFileKey = v.files[0].fileKey
+          if (firstFileKey && firstFileKey.startsWith(`datasets/${foundDataset.name}/`)) {
+            return true
           }
-          if (v.uploadType === "local" && v.files && v.files.length > 0) {
-            const firstFileKey = v.files[0].fileKey
-            if (firstFileKey && firstFileKey.startsWith(`datasets/${foundDataset!.name}/`)) {
-              return true
-            }
-          }
-          return false
-        })
+        }
+        return false
+      })
 
+      if (datasetVersions.length > 0) {
         for (const version of datasetVersions) {
           if (version.uploadType === "link" && version.giteaRepo) {
             try {
@@ -197,32 +189,19 @@ export function useDatasetDetails(datasetId: string) {
         if (datasetVersions.length > 0) {
           setSelectedVersion(datasetVersions[0])
         }
-      } catch (error) {
-        console.error("Failed to parse versions:", error)
-      }
-    } else {
-      if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
+      } else if (foundDataset.uploadType === "link" && foundDataset.giteaRepo) {
         try {
-          const storedVersions = localStorage.getItem("datasetVersions")
-          let commitHash: string | undefined = undefined
-          if (storedVersions) {
-            try {
-              const allVersions: DatasetVersion[] = JSON.parse(storedVersions)
-              const v1Version = allVersions.find(
-                (v) => v.datasetId === foundDataset.id && v.version === (foundDataset.latestVersion || "V1")
-              )
-              commitHash = v1Version?.commitHash
-            } catch {
-              // ignore parse errors
-            }
-          }
+          const v1Version = allVersions.find(
+            (v) => v.datasetId === foundDataset.id && v.version === (foundDataset.latestVersion || "V1")
+          )
+          const commitHash = v1Version?.commitHash
 
           const files = await loadFilesFromGitea(
             foundDataset.giteaRepo.owner,
             foundDataset.giteaRepo.repo,
             commitHash
           )
-          const v1Version: DatasetVersion = {
+          const fallbackVersion: DatasetVersion = {
             datasetId: foundDataset.id,
             version: foundDataset.latestVersion || "V1",
             description: "",
@@ -233,13 +212,13 @@ export function useDatasetDetails(datasetId: string) {
             updateTime: foundDataset.updateTime,
             giteaRepo: foundDataset.giteaRepo,
           }
-          setVersions([v1Version])
-          setSelectedVersion(v1Version)
+          setVersions([fallbackVersion])
+          setSelectedVersion(fallbackVersion)
         } catch (error) {
           console.error("从 Gitea 加载文件失败:", error)
         }
       } else if (foundDataset.files && foundDataset.files.length > 0) {
-        const v1Version: DatasetVersion = {
+        const fallbackVersion: DatasetVersion = {
           datasetId: foundDataset.id,
           version: foundDataset.latestVersion || "V1",
           description: "",
@@ -248,9 +227,11 @@ export function useDatasetDetails(datasetId: string) {
           createTime: foundDataset.createTime,
           updateTime: foundDataset.updateTime,
         }
-        setVersions([v1Version])
-        setSelectedVersion(v1Version)
+        setVersions([fallbackVersion])
+        setSelectedVersion(fallbackVersion)
       }
+    } catch (error) {
+      console.error("Failed to load dataset versions metadata:", error)
     }
   }, [datasetId, loadFilesFromGitea, router])
 
@@ -509,29 +490,26 @@ export function useDatasetDetails(datasetId: string) {
         }
       }
 
-      const storedVersions = localStorage.getItem("datasetVersions")
-      if (storedVersions) {
-        try {
-          const allVersions: DatasetVersion[] = JSON.parse(storedVersions)
-          const versionsToDeleteSet = new Set(versionsToDelete.map((v) => v.version))
-          const remainingVersions = allVersions.filter((v) => {
-            if (v.datasetId && v.version) {
-              return !(v.datasetId === versionToDelete.datasetId && versionsToDeleteSet.has(v.version))
-            }
-            if (v.uploadType === "local" && v.files && v.files.length > 0 && dataset) {
-              const firstFileKey = v.files[0].fileKey
-              for (const version of versionsToDelete) {
-                if (firstFileKey && firstFileKey.startsWith(`datasets/${dataset.name}/${version.version}/`)) {
-                  return false
-                }
+      try {
+        const allVersions = await getDatasetVersions()
+        const versionsToDeleteSet = new Set(versionsToDelete.map((v) => v.version))
+        const remainingVersions = allVersions.filter((v) => {
+          if (v.datasetId && v.version) {
+            return !(v.datasetId === versionToDelete.datasetId && versionsToDeleteSet.has(v.version))
+          }
+          if (v.uploadType === "local" && v.files && v.files.length > 0 && dataset) {
+            const firstFileKey = v.files[0].fileKey
+            for (const version of versionsToDelete) {
+              if (firstFileKey && firstFileKey.startsWith(`datasets/${dataset.name}/${version.version}/`)) {
+                return false
               }
             }
-            return true
-          })
-          localStorage.setItem("datasetVersions", JSON.stringify(remainingVersions))
-        } catch (error) {
-          console.error("删除版本数据失败:", error)
-        }
+          }
+          return true
+        })
+        await replaceDatasetVersions(remainingVersions)
+      } catch (error) {
+        console.error("删除版本数据失败:", error)
       }
 
       const updatedVersions = versions.filter((v) => {
@@ -540,14 +518,13 @@ export function useDatasetDetails(datasetId: string) {
       })
       setVersions(updatedVersions)
 
-      const storedDatasets = localStorage.getItem("datasets")
-      if (storedDatasets && dataset) {
+      if (dataset) {
         try {
-          const datasets: Dataset[] = JSON.parse(storedDatasets)
+          const datasets = await getDatasets()
 
           if (updatedVersions.length === 0) {
             const remainingDatasets = datasets.filter((d) => d.id !== datasetId)
-            localStorage.setItem("datasets", JSON.stringify(remainingDatasets))
+            await replaceDatasets(remainingDatasets)
             window.dispatchEvent(new Event("datasetsUpdated"))
             alert("该数据集的所有版本已删除，数据集已从列表中移除")
             router.push("/workbench/datamanagement/dataset")
@@ -627,7 +604,7 @@ export function useDatasetDetails(datasetId: string) {
               }
               return d
             })
-            localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
+            await replaceDatasets(updatedDatasets)
 
             setDataset((prev) => {
               if (prev) {

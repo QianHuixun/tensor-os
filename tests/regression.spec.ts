@@ -17,6 +17,16 @@ type StorageSeed = {
   setShowTutorial?: string;
 };
 
+let mockedModelRepo: unknown[] = [];
+let mockedDatasets: unknown[] = [];
+let mockedDatasetVersions: unknown[] = [];
+
+function seedMetadata(seed: StorageSeed) {
+  mockedModelRepo = seed.modelRepo ? JSON.parse(JSON.stringify(seed.modelRepo)) : [];
+  mockedDatasets = seed.datasets ? JSON.parse(JSON.stringify(seed.datasets)) : [];
+  mockedDatasetVersions = seed.datasetVersions ? JSON.parse(JSON.stringify(seed.datasetVersions)) : [];
+}
+
 async function mockBackendApis(page: Page) {
   let signInAttempt = 0;
   let favorites: Array<{ title: string; url: string; icon?: string; category?: string }> = [];
@@ -139,26 +149,92 @@ async function mockBackendApis(page: Page) {
       body: JSON.stringify({ ok: true }),
     });
   });
+
+  await page.route("**/api/model-repo", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockedModelRepo),
+      });
+      return;
+    }
+
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { items?: unknown[] };
+      mockedModelRepo = Array.isArray(body.items) ? body.items : [];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true }),
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "Method Not Allowed" }) });
+  });
+
+  await page.route("**/api/datasets", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockedDatasets),
+      });
+      return;
+    }
+
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { items?: unknown[] };
+      mockedDatasets = Array.isArray(body.items) ? body.items : [];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true }),
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "Method Not Allowed" }) });
+  });
+
+  await page.route("**/api/dataset-versions", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockedDatasetVersions),
+      });
+      return;
+    }
+
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { items?: unknown[] };
+      mockedDatasetVersions = Array.isArray(body.items) ? body.items : [];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true }),
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "Method Not Allowed" }) });
+  });
 }
 
 async function seedStorage(page: Page, seed: StorageSeed) {
-  await page.addInitScript((seedData: StorageSeed) => {
-    if (seedData.modelRepo) {
-      localStorage.setItem("modelRepo", JSON.stringify(seedData.modelRepo));
-    }
-    if (seedData.datasets) {
-      localStorage.setItem("datasets", JSON.stringify(seedData.datasets));
-    }
-    if (seedData.datasetVersions) {
-      localStorage.setItem("datasetVersions", JSON.stringify(seedData.datasetVersions));
-    }
+  seedMetadata(seed);
+
+  await page.addInitScript((seedData: Pick<StorageSeed, "setShowTutorial">) => {
     if (seedData.setShowTutorial) {
       localStorage.setItem("setShowTutorial", seedData.setShowTutorial);
     }
-  }, seed);
+  }, { setShowTutorial: seed.setShowTutorial });
 }
 
 test.beforeEach(async ({ page }) => {
+  seedMetadata({});
   await mockBackendApis(page);
 
   page.on("dialog", async (dialog) => {

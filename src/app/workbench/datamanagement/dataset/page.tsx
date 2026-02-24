@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, Search, RefreshCw, MoreVertical, HelpCircle, Trash2 } from "lucide-react"
+import { Plus, Search, RefreshCw, MoreVertical, Trash2 } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import { Dataset } from "@/src/lib/types"
@@ -15,32 +15,29 @@ import {
 } from "@/src/components/ui/dropdown-menu"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
+import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
 
 export default function DatasetPage() {
     const router = useRouter()
-    const [filterTab, setFilterTab] = useState<"all" | "myCreated">("all")
+    const [filterTab] = useState<"all" | "myCreated">("all")
     const [searchQuery, setSearchQuery] = useState("")
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [datasets, setDatasets] = useState<Dataset[]>([])
     
-    // 从localStorage加载数据集
+    // 从数据库加载数据集元数据
     useEffect(() => {
-        const loadDatasets = () => {
-            const storedDatasets = localStorage.getItem("datasets")
-            if (storedDatasets) {
-                try {
-                    const parsed = JSON.parse(storedDatasets)
-                    setDatasets(parsed)
-                } catch (error) {
-                    console.error("Failed to parse datasets from localStorage:", error)
-                }
+        const loadDatasets = async () => {
+            try {
+                const items = await getDatasets()
+                setDatasets(items)
+            } catch (error) {
+                console.error("Failed to load datasets metadata:", error)
             }
         }
 
         loadDatasets()
 
-        // 监听数据集更新事件
         const handleDatasetsUpdated = () => {
             loadDatasets()
         }
@@ -94,71 +91,57 @@ export default function DatasetPage() {
                     }
                     
                     // 2. 从版本数据中获取所有版本的文件
-                    const storedVersions = localStorage.getItem("datasetVersions")
-                    if (storedVersions) {
-                        try {
-                            const versions: Array<{
-                                datasetId?: string
-                                version: string
-                                files?: Array<{
-                                    fileName: string
-                                    filePath: string
-                                    fileSize: number
-                                    fileUrl: string
-                                    fileKey: string
-                                }>
-                                uploadType: string
-                            }> = JSON.parse(storedVersions)
-                            
-                            // 查找所有属于该数据集的版本
-                            const datasetVersions = versions.filter((v) => {
-                                // 如果有datasetId字段，直接匹配
-                                if (v.datasetId) {
-                                    return v.datasetId === datasetId
+                    try {
+                        const versions = await getDatasetVersions()
+
+                        // 查找所有属于该数据集的版本
+                        const datasetVersions = versions.filter((v) => {
+                            // 如果有datasetId字段，直接匹配
+                            if (v.datasetId) {
+                                return v.datasetId === datasetId
+                            }
+                            // 否则，如果是本地上传且有文件，通过文件路径判断
+                            // 文件路径格式：datasets/${dataset.name}/${version}/...
+                            if (v.uploadType === "local" && v.files && v.files.length > 0) {
+                                const firstFileKey = v.files[0].fileKey
+                                if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
+                                    return true
                                 }
-                                // 否则，如果是本地上传且有文件，通过文件路径判断
-                                // 文件路径格式：datasets/${dataset.name}/${version}/...
-                                if (v.uploadType === "local" && v.files && v.files.length > 0) {
-                                    const firstFileKey = v.files[0].fileKey
-                                    if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
-                                        return true
+                            }
+                            return false
+                        })
+
+                        // 收集所有版本的文件
+                        datasetVersions.forEach((version) => {
+                            if (version.files && version.files.length > 0) {
+                                version.files.forEach((file) => {
+                                    if (file.fileKey && !allFilesToDelete.some((f) => f.fileKey === file.fileKey)) {
+                                        allFilesToDelete.push({
+                                            fileName: file.fileName,
+                                            fileKey: file.fileKey,
+                                        })
                                     }
+                                })
+                            }
+                        })
+
+                        // 删除版本数据
+                        const remainingVersions = versions.filter((v) => {
+                            if (v.datasetId) {
+                                return v.datasetId !== datasetId
+                            }
+                            // 兼容旧数据：通过文件路径判断
+                            if (v.uploadType === "local" && v.files && v.files.length > 0) {
+                                const firstFileKey = v.files[0].fileKey
+                                if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
+                                    return false
                                 }
-                                return false
-                            })
-                            
-                            // 收集所有版本的文件
-                            datasetVersions.forEach((version) => {
-                                if (version.files && version.files.length > 0) {
-                                    version.files.forEach((file) => {
-                                        if (file.fileKey && !allFilesToDelete.some(f => f.fileKey === file.fileKey)) {
-                                            allFilesToDelete.push({
-                                                fileName: file.fileName,
-                                                fileKey: file.fileKey,
-                                            })
-                                        }
-                                    })
-                                }
-                            })
-                            
-                            // 删除版本数据
-                            const remainingVersions = versions.filter((v) => {
-                                if (v.datasetId) {
-                                    return v.datasetId !== datasetId
-                                }
-                                // 兼容旧数据：通过文件路径判断
-                                if (v.uploadType === "local" && v.files && v.files.length > 0) {
-                                    const firstFileKey = v.files[0].fileKey
-                                    if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
-                                        return false
-                                    }
-                                }
-                                return true
-                            })
-                            localStorage.setItem("datasetVersions", JSON.stringify(remainingVersions))
-                        } catch (error) {
-                            console.error("解析版本数据失败:", error)
-                        }
+                            }
+                            return true
+                        })
+                        await replaceDatasetVersions(remainingVersions)
+                    } catch (error) {
+                        console.error("解析版本数据失败:", error)
                     }
                     
                     // 删除所有文件
@@ -227,27 +210,24 @@ export default function DatasetPage() {
                 }
                 
                 // 删除版本数据
-                const storedVersions = localStorage.getItem("datasetVersions")
-                if (storedVersions) {
-                    try {
-                        const versions: Array<{ datasetId?: string; uploadType: string }> = JSON.parse(storedVersions)
-                        const remainingVersions = versions.filter((v) => {
-                            if (v.datasetId) {
-                                return v.datasetId !== datasetId
-                            }
-                            return true
-                        })
-                        localStorage.setItem("datasetVersions", JSON.stringify(remainingVersions))
-                    } catch (error) {
-                        console.error("删除版本数据失败:", error)
-                    }
+                try {
+                    const versions = await getDatasetVersions()
+                    const remainingVersions = versions.filter((v) => {
+                        if (v.datasetId) {
+                            return v.datasetId !== datasetId
+                        }
+                        return true
+                    })
+                    await replaceDatasetVersions(remainingVersions)
+                } catch (error) {
+                    console.error("删除版本数据失败:", error)
                 }
             }
 
             // 从 UI 中移除
             const updatedDatasets = datasets.filter((dataset) => dataset.id !== datasetId)
             setDatasets(updatedDatasets)
-            localStorage.setItem("datasets", JSON.stringify(updatedDatasets))
+            await replaceDatasets(updatedDatasets)
 
             // 触发更新事件
             window.dispatchEvent(new Event("datasetsUpdated"))
@@ -258,14 +238,11 @@ export default function DatasetPage() {
             }
             alert("删除数据集失败，请重试")
             // 重新加载数据
-            const storedDatasets = localStorage.getItem("datasets")
-            if (storedDatasets) {
-                try {
-                    const parsed = JSON.parse(storedDatasets)
-                    setDatasets(parsed)
-                } catch (e) {
-                    console.error("Failed to reload datasets:", e)
-                }
+            try {
+                const items = await getDatasets()
+                setDatasets(items)
+            } catch (e) {
+                console.error("Failed to reload datasets:", e)
             }
         }
     }
@@ -305,7 +282,7 @@ export default function DatasetPage() {
                 <div className="flex items-center gap-4">
                     {/* 创建数据集按钮 */}
                     <Link href= "/workbench/datamanagement/dataset/create-dataset">
-                        <Button className="bg-blue-600 hover:bg-blue-700" >
+                        <Button className="bg-blue-600 hover:bg-blue-700">
                             <Plus className="h-4 w-4 mr-2" />
                             创建数据集
                         </Button>
@@ -316,7 +293,7 @@ export default function DatasetPage() {
                 <div className="flex items-center gap-2">
                     {/* 搜索输入框 */}
                     <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Search className="text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" />
                         <Input
                             placeholder="请输入"
                             className="pl-9 w-64"

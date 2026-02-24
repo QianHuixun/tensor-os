@@ -73,7 +73,7 @@ const data: { navMain: NavGroup[] } = {
       url: "#",
       items: [
         {
-          title: "模型精调",
+          title: "模型调优",
           url: "/workbench/customization/finetuning",
           icon: Sliders,
         },

@@ -21,8 +21,9 @@ import {
 } from "@/src/components/ui/dialog"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/lib/types/storage"
-import { Dataset } from "@/src/lib/types"
+import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
+import type { Dataset, DatasetVersion } from "@/src/lib/types"
+import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { formatDateTime } from "@/src/lib/utils/formatdatetime"
 
@@ -51,11 +52,9 @@ export default function CreateNewVersionPage() {
             return
         }
 
-        // 从localStorage加载数据集
-        const storedDatasets = localStorage.getItem("datasets")
-        if (storedDatasets) {
+        const loadDataset = async () => {
             try {
-                const datasets: Dataset[] = JSON.parse(storedDatasets)
+                const datasets = await getDatasets()
                 const foundDataset = datasets.find((d) => d.id === datasetId)
                 if (foundDataset) {
                     setDataset(foundDataset)
@@ -63,7 +62,7 @@ export default function CreateNewVersionPage() {
                     const currentVersion = foundDataset.latestVersion || "V1"
                     const versionNum = parseInt(currentVersion.replace("V", "")) || 1
                     setVersion(`V${versionNum + 1}`)
-                    
+
                     // 如果是公共链接匹配的数据集，预填充公共链接
                     if (foundDataset.uploadType === "link" && foundDataset.publicLink) {
                         setPublicLink(foundDataset.publicLink)
@@ -74,13 +73,12 @@ export default function CreateNewVersionPage() {
                     router.back()
                 }
             } catch (error) {
-                console.error("Failed to parse datasets:", error)
+                console.error("Failed to load datasets metadata:", error)
                 router.back()
             }
-        } else {
-            alert("未找到数据集")
-            router.back()
         }
+
+        loadDataset()
     }, [datasetId, router])
 
     const {
@@ -196,18 +194,9 @@ export default function CreateNewVersionPage() {
         setIsUploading(true)
 
         try {
-            // 配置 S3 存储
-            const storageConfig: StorageConfig = {
-                region: "auto",
-                endpoint: "http://192.168.2.4:9000",
-                accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-                secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-                bucketName: "tensor-os-dev",
-            }
-
-            const s3Provider = new S3Provider(storageConfig)
-
             if (uploadType === "local") {
+                const storageConfig = getStorageConfig()
+                const s3Provider = new S3Provider(storageConfig)
                 // 上传文件到 S3（保留文件夹结构）
                 const uploadedFiles = []
                 const totalFiles = selectedFiles.length
@@ -248,9 +237,9 @@ export default function CreateNewVersionPage() {
                     }
                 }
 
-                // 保存版本信息到 localStorage
+                // 保存版本信息到数据库
                 const now = new Date()
-                const versionData = {
+                const versionData: DatasetVersion = {
                     datasetId: dataset.id, // 添加数据集ID，用于删除时查找所有版本
                     version,
                     description,
@@ -260,19 +249,15 @@ export default function CreateNewVersionPage() {
                     updateTime: now.toISOString(),
                 }
 
-                // 这里应该保存到对应的数据集，暂时保存到 localStorage
-                const existingVersions = JSON.parse(
-                    localStorage.getItem("datasetVersions") || "[]"
-                ) as Array<{ datasetId?: string; version?: string }>
-                
+                const existingVersions = await getDatasetVersions()
+
                 // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
-                const hasV1 = existingVersions.some((v) => 
+                const hasV1 = existingVersions.some((v) =>
                     v.datasetId === dataset.id && v.version === "V1"
                 )
-                
+
                 if (!hasV1 && dataset.files && dataset.files.length > 0) {
-                    // 创建V1版本数据
-                    const v1VersionData = {
+                    const v1VersionData: DatasetVersion = {
                         datasetId: dataset.id,
                         version: "V1",
                         description: "",
@@ -283,38 +268,32 @@ export default function CreateNewVersionPage() {
                     }
                     existingVersions.push(v1VersionData)
                 }
-                
+
                 existingVersions.push(versionData)
-                localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
+                await replaceDatasetVersions(existingVersions)
 
                 // 更新数据集信息：最新版本、数据量、更新时间
-                const storedDatasets = localStorage.getItem("datasets")
-                if (storedDatasets && dataset) {
-                    try {
-                        const datasets: Dataset[] = JSON.parse(storedDatasets)
-                        const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
-                        
-                        if (datasetIndex !== -1) {
-                            // 更新数据集信息
-                            const now = new Date()
-                            const formattedTime = formatDateTime(now)
-                            
-                            datasets[datasetIndex] = {
-                                ...datasets[datasetIndex],
-                                latestVersion: version, // 使用用户输入的版本号
-                                dataVolume: uploadedFiles.length, // 使用上传的文件数
-                                updateTime: formattedTime, // 使用当前时间
-                            }
-                            
-                            // 保存更新后的数据集列表
-                            localStorage.setItem("datasets", JSON.stringify(datasets))
-                            
-                            // 触发更新事件，让列表页面刷新
-                            window.dispatchEvent(new Event("datasetsUpdated"))
+                try {
+                    const datasets = await getDatasets()
+                    const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
+
+                    if (datasetIndex !== -1) {
+                        const formattedTime = formatDateTime(now)
+
+                        datasets[datasetIndex] = {
+                            ...datasets[datasetIndex],
+                            latestVersion: version, // 使用用户输入的版本号
+                            dataVolume: uploadedFiles.length, // 使用上传的文件数
+                            updateTime: formattedTime, // 使用当前时间
                         }
-                    } catch (error) {
-                        console.error("更新数据集信息失败:", error)
+
+                        await replaceDatasets(datasets)
+
+                        // 触发更新事件，让列表页面刷新
+                        window.dispatchEvent(new Event("datasetsUpdated"))
                     }
+                } catch (error) {
+                    console.error("更新数据集信息失败:", error)
                 }
             } else if (uploadType === "link") {
                 // 处理公共链接：执行 git push 到 Gitea
@@ -337,7 +316,6 @@ export default function CreateNewVersionPage() {
                 let commitHash: string | null = null
                 try {
                     // 调用 API 执行 git push
-                    const controller = new AbortController()
                     const { apiClient } = await import("@/src/lib/request/api")
                     
                     // 使用 axios 的 timeout 配置（10分钟）
@@ -362,32 +340,29 @@ export default function CreateNewVersionPage() {
                     throw fetchError
                 }
 
-                // 保存版本信息到 localStorage
+                // 保存版本信息到数据库
                     const now = new Date()
-                    const versionData = {
+                    const versionData: DatasetVersion = {
                         datasetId: dataset.id,
                         version,
                         description,
-                    publicLink: trimmedPublicLink,
+                        publicLink: trimmedPublicLink,
                         uploadType: "link",
-                    commitHash: commitHash, // 保存 commit hash，用于版本快照
+                        commitHash: commitHash ?? undefined, // 保存 commit hash，用于版本快照
                         createTime: now.toISOString(),
                         updateTime: now.toISOString(),
-                    giteaRepo: dataset.giteaRepo, // 使用相同的 Gitea 仓库信息
+                        giteaRepo: dataset.giteaRepo, // 使用相同的 Gitea 仓库信息
                     }
 
-                    const existingVersions = JSON.parse(
-                        localStorage.getItem("datasetVersions") || "[]"
-                    ) as Array<{ datasetId?: string; version?: string }>
-                    
+                    const existingVersions = await getDatasetVersions()
+
                     // 检查是否已经有V1版本数据，如果没有，将数据集本身的文件信息作为V1保存
-                    const hasV1 = existingVersions.some((v) => 
+                    const hasV1 = existingVersions.some((v) =>
                         v.datasetId === dataset.id && v.version === "V1"
                     )
-                    
+
                     if (!hasV1 && dataset.files && dataset.files.length > 0) {
-                        // 创建V1版本数据
-                        const v1VersionData = {
+                        const v1VersionData: DatasetVersion = {
                             datasetId: dataset.id,
                             version: "V1",
                             description: "",
@@ -398,40 +373,34 @@ export default function CreateNewVersionPage() {
                         }
                         existingVersions.push(v1VersionData)
                     }
-                    
+
                     existingVersions.push(versionData)
-                    localStorage.setItem("datasetVersions", JSON.stringify(existingVersions))
+                    await replaceDatasetVersions(existingVersions)
 
                 // 更新数据集信息：最新版本、更新时间（公共链接没有文件，数据量不变）
-                    const storedDatasets = localStorage.getItem("datasets")
-                    if (storedDatasets && dataset) {
-                        try {
-                            const datasets: Dataset[] = JSON.parse(storedDatasets)
-                            const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
-                            
-                            if (datasetIndex !== -1) {
-                            // 更新数据集信息
-                            const now = new Date()
-                                const formattedTime = formatDateTime(now)
-                                
-                                datasets[datasetIndex] = {
-                                    ...datasets[datasetIndex],
+                    try {
+                        const datasets = await getDatasets()
+                        const datasetIndex = datasets.findIndex((d) => d.id === dataset.id)
+
+                        if (datasetIndex !== -1) {
+                            const formattedTime = formatDateTime(now)
+
+                            datasets[datasetIndex] = {
+                                ...datasets[datasetIndex],
                                 latestVersion: version, // 使用用户输入的版本号
                                 updateTime: formattedTime, // 使用当前时间
                                 publicLink: datasets[datasetIndex].publicLink || trimmedPublicLink,
                                 // 数据量保持不变（公共链接没有文件）
-                                }
-                                
-                            // 保存更新后的数据集列表
-                                localStorage.setItem("datasets", JSON.stringify(datasets))
-                            
-                            // 触发更新事件，让列表页面刷新
-                                window.dispatchEvent(new Event("datasetsUpdated"))
                             }
-                        } catch (error) {
-                            console.error("更新数据集信息失败:", error)
+
+                            await replaceDatasets(datasets)
+
+                            // 触发更新事件，让列表页面刷新
+                            window.dispatchEvent(new Event("datasetsUpdated"))
                         }
-                }
+                    } catch (error) {
+                        console.error("更新数据集信息失败:", error)
+                    }
             }
 
             // 上传完成，重置状态
@@ -594,8 +563,8 @@ export default function CreateNewVersionPage() {
                                             }}
                                             className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "local"
-                                                    ? "bg-blue-600 text-white border-blue-600"
-                                                    : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                                                    ? "bg-primary text-primary-foreground border-primary"
+                                                    : "bg-background text-foreground border-border hover:bg-accent"
                                             }`}
                                         >
                                             上传数据集
@@ -608,8 +577,8 @@ export default function CreateNewVersionPage() {
                                             }}
                                             className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "link"
-                                                    ? "bg-blue-600 text-white border-blue-600"
-                                                    : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                                                    ? "bg-primary text-primary-foreground border-primary"
+                                                    : "bg-background text-foreground border-border hover:bg-accent"
                                             }`}
                                         >
                                             公共链接匹配
@@ -642,7 +611,7 @@ export default function CreateNewVersionPage() {
                                                 className={`
                                                     border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
                                                     transition-colors min-h-[200px] flex flex-col items-center justify-center
-                                                    ${isDragging ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-gray-50 hover:bg-gray-100"}
+                                                    ${isDragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:bg-accent/50"}
                                                 `}
                                             >
                                                 <Cloud className="h-12 w-12 text-gray-400 mb-4" />

@@ -310,5 +310,62 @@ export const modelRepo = pgTable("model_repo", {
   uploadType: text("upload_type").notNull(), // "local" | "link"
   uploadMode: text("upload_mode"), // "file" | "folder"
   files: jsonb("files"), // 存储文件数组，用于文件夹上传
+  giteaRepo: jsonb("gitea_repo"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const datasets = pgTable("datasets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  dataFormat: text("data_format").notNull(),
+  latestVersion: text("latest_version").notNull(),
+  dataVolume: integer("data_volume").notNull().default(0),
+  updateTime: text("update_time").notNull(),
+  createTime: text("create_time").notNull(),
+  creator: text("creator").notNull(),
+  description: text("description").notNull().default(""),
+  files: jsonb("files"),
+  uploadType: text("upload_type"),
+  publicLink: text("public_link"),
+  giteaRepo: jsonb("gitea_repo"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const datasetVersions = pgTable(
+  "dataset_versions",
+  {
+    id: text("id").primaryKey(),
+    datasetId: text("dataset_id")
+      .notNull()
+      .references(() => datasets.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+    description: text("description").notNull().default(""),
+    files: jsonb("files"),
+    uploadType: text("upload_type").notNull(),
+    publicLink: text("public_link"),
+    commitHash: text("commit_hash"),
+    createTime: text("create_time").notNull(),
+    updateTime: text("update_time"),
+    giteaRepo: jsonb("gitea_repo"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("dataset_versions_datasetId_idx").on(table.datasetId),
+    index("dataset_versions_version_idx").on(table.version),
+  ],
+);
+
+export const datasetsRelations = relations(datasets, ({ many }) => ({
+  versions: many(datasetVersions),
+}));
+
+export const datasetVersionsRelations = relations(datasetVersions, ({ one }) => ({
+  dataset: one(datasets, {
+    fields: [datasetVersions.datasetId],
+    references: [datasets.id],
+  }),
+}));

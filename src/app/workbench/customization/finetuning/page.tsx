@@ -50,7 +50,7 @@ export default function FineTuningPage() {
             <div className="space-y-2">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <h1 className="text-3xl font-bold">模型精调</h1>
+                        <h1 className="text-3xl font-bold">模型调优</h1>
                     </div>
                     <div className="flex items-center gap-2">
                         {showTutorial ? (
@@ -76,7 +76,7 @@ export default function FineTuningPage() {
                         <CardHeader>
                             <CardTitle className="text-lg">第1步 数据准备</CardTitle>
                             <CardDescription className="text-xs">
-                                可上传训练集,或从TOS和数据集集中导入数据,参照模型精调数据集格式说明
+                                可上传训练集,或从TOS和数据集集中导入数据,参照模型调优数据集格式说明
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -113,7 +113,7 @@ export default function FineTuningPage() {
 
                     <Card>
                         <CardHeader>
-                            <CardTitle className="text-lg">第2步 创建精调任务</CardTitle>
+                            <CardTitle className="text-lg">第2步 创建调优任务</CardTitle>
                             <CardDescription className="text-xs">
                                 创建精调任务,选择基础模型,平台提供SFT等多种调优方法
                             </CardDescription>
@@ -149,7 +149,7 @@ export default function FineTuningPage() {
                                 <div className="space-y-2">
                                     <div className="flex items-center gap-2 p-2 bg-white rounded border">
                                         <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                        <span className="text-sm">精调完成</span>
+                                        <span className="text-sm">调优完成</span>
                                     </div>
                                     <div className="flex items-center gap-2 p-2 bg-white rounded border">
                                         <FileText className="h-4 w-4 text-blue-600" />
@@ -168,7 +168,7 @@ export default function FineTuningPage() {
                     {/* 创建精调任务按钮 */}
                     <Button className="bg-blue-600 hover:bg-blue-700">
                         <Plus className="h-4 w-4 mr-2" />
-                        创建精调任务
+                        创建调优任务
                     </Button>
                     {/* 批量管理按钮 */}
                     <Button variant="outline">
