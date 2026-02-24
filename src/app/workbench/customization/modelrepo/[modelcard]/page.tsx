@@ -1,6 +1,7 @@
 "use client"
 
 import { useParams } from "next/navigation"
+import { useState } from "react"
 import SimpleCard from "@/src/components/simple-card"
 import {
   File,
@@ -33,6 +34,24 @@ import {
   isTextFile,
   truncateCommitMessage,
 } from "@/src/app/workbench/customization/modelrepo/[modelcard]/utils"
+
+function PreviewImage({ src, alt }: { src: string; alt: string }) {
+  const [imageLoadFailed, setImageLoadFailed] = useState(false)
+
+  if (imageLoadFailed) {
+    return <div className="py-4 text-sm text-muted-foreground">无法显示图片</div>
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className="max-w-full h-auto rounded"
+      onError={() => setImageLoadFailed(true)}
+      crossOrigin="anonymous"
+    />
+  )
+}
 
 export default function ModelCardPage() {
   const params = useParams()
@@ -78,7 +97,7 @@ export default function ModelCardPage() {
         <button
           onClick={() => setActiveTab("introduction")}
           className={`text-lg font-medium w-25 h-10 text-center px-2 transition-colors ${
-            activeTab === "introduction" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-600 hover:text-gray-900"
+            activeTab === "introduction" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           模型介绍
@@ -86,7 +105,7 @@ export default function ModelCardPage() {
         <button
           onClick={() => setActiveTab("files")}
           className={`text-lg font-medium w-25 h-10 text-center px-2 transition-colors ${
-            activeTab === "files" ? "text-blue-600 border-b-2 border-blue-600" : "text-gray-600 hover:text-gray-900"
+            activeTab === "files" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           模型文件
@@ -99,11 +118,11 @@ export default function ModelCardPage() {
             <div className="relative">
               <button
                 onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 border rounded-md bg-white hover:bg-gray-50 text-sm font-medium"
+                className="flex items-center gap-2 px-3 py-1.5 border rounded-md bg-white hover:bg-muted/30 text-sm font-medium"
               >
-                <GitBranch className="h-4 w-4 text-gray-500" />
+                <GitBranch className="h-4 w-4 text-muted-foreground" />
                 <span>{selectedBranch}</span>
-                <ChevronDownIcon className="h-4 w-4 text-gray-500" />
+                <ChevronDownIcon className="h-4 w-4 text-muted-foreground" />
               </button>
 
               {isBranchDropdownOpen && (
@@ -114,8 +133,8 @@ export default function ModelCardPage() {
                       <button
                         key={branch.name}
                         onClick={() => handleBranchChange(branch.name)}
-                        className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${
-                          selectedBranch === branch.name ? "bg-blue-50 text-blue-600" : ""
+                        className={`w-full text-left px-4 py-2 text-sm hover:bg-muted/30 ${
+                          selectedBranch === branch.name ? "bg-primary/10 text-primary" : ""
                         }`}
                       >
                         {branch.name}
@@ -129,7 +148,7 @@ export default function ModelCardPage() {
 
           <button
             onClick={handleOpenCommitsDialog}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md"
+            className="flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/30 rounded-md"
           >
             <GitCommit className="h-4 w-4" />
             <span>{commitCount}条提交</span>
@@ -142,8 +161,8 @@ export default function ModelCardPage() {
           <div className="space-y-6">
             {isLoadingReadme ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                <span className="ml-2 text-sm text-gray-500">加载中...</span>
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground/80" />
+                <span className="ml-2 text-sm text-muted-foreground">加载中...</span>
               </div>
             ) : readmeContent ? (
               <div className="border rounded-lg bg-white p-6">
@@ -154,8 +173,8 @@ export default function ModelCardPage() {
                 </div>
               </div>
             ) : (
-              <div className="text-center py-12 text-gray-500">
-                <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <div className="text-center py-12 text-muted-foreground">
+                <FileText className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
                 <p>未找到 README.md 文件</p>
               </div>
             )}
@@ -170,13 +189,13 @@ export default function ModelCardPage() {
                   {fileList.map((file, index) => (
                     <div
                       key={file.fileKey || index}
-                      className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+                      className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
                         {getFileIcon(file.fileName)}
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-gray-900 truncate">{file.fileName}</div>
-                          <div className="text-xs text-gray-500 mt-1">{formatFileSize(file.fileSize)}</div>
+                          <div className="text-sm font-medium text-foreground truncate">{file.fileName}</div>
+                          <div className="text-xs text-muted-foreground mt-1">{formatFileSize(file.fileSize)}</div>
                         </div>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => handleOpenDetail(file)} className="ml-4">
@@ -187,8 +206,8 @@ export default function ModelCardPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 text-gray-500">
-                  <File className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                <div className="text-center py-12 text-muted-foreground">
+                  <File className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
                   <p>暂无文件</p>
                 </div>
               )}
@@ -208,42 +227,33 @@ export default function ModelCardPage() {
             <div className="space-y-4">
               {canPreview(selectedFile.fileSize) ? (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-500">文件预览</label>
-                  <div className="border rounded-lg p-4 bg-gray-50">
+                  <label className="text-sm font-medium text-muted-foreground">文件预览</label>
+                  <div className="border rounded-lg p-4 bg-muted/30">
                     {isImageFile(selectedFile.fileName) ? (
                       <div className="max-h-96 overflow-auto flex justify-center">
-                        <img
+                        <PreviewImage
+                          key={selectedFile.fileUrl}
                           src={selectedFile.fileUrl}
                           alt={selectedFile.fileName}
-                          className="max-w-full h-auto rounded"
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none"
-                            const errorDiv = e.currentTarget.nextElementSibling as HTMLElement
-                            if (errorDiv) errorDiv.style.display = "block"
-                          }}
-                          crossOrigin="anonymous"
                         />
-                        <div style={{ display: "none" }} className="text-sm text-gray-500 py-4">
-                          无法显示图片
-                        </div>
                       </div>
                     ) : (
                       <div className="max-h-96 overflow-auto">
                         {isLoadingContent ? (
                           <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                            <span className="ml-2 text-sm text-gray-500">加载中...</span>
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground/80" />
+                            <span className="ml-2 text-sm text-muted-foreground">加载中...</span>
                           </div>
                         ) : contentError ? (
-                          <div className="text-sm text-red-500 py-4">无法加载文件内容: {contentError}</div>
+                          <div className="text-sm text-destructive py-4">无法加载文件内容: {contentError}</div>
                         ) : fileContent !== null ? (
                           <pre className="text-xs font-mono whitespace-pre-wrap wrap-break-word bg-white p-4 rounded border">
                             {fileContent}
                           </pre>
                         ) : isTextFile(selectedFile.fileName) ? (
-                          <div className="text-sm text-gray-500 py-4">正在加载文件内容...</div>
+                          <div className="text-sm text-muted-foreground py-4">正在加载文件内容...</div>
                         ) : (
-                          <div className="text-sm text-gray-500 py-4">此文件类型不支持预览</div>
+                          <div className="text-sm text-muted-foreground py-4">此文件类型不支持预览</div>
                         )}
                       </div>
                     )}
@@ -251,9 +261,9 @@ export default function ModelCardPage() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-500">文件预览</label>
-                  <div className="border rounded-lg p-4 bg-gray-50">
-                    <p className="text-sm text-gray-500">文件大小超过5MB，不支持在线预览</p>
+                  <label className="text-sm font-medium text-muted-foreground">文件预览</label>
+                  <div className="border rounded-lg p-4 bg-muted/30">
+                    <p className="text-sm text-muted-foreground">文件大小超过5MB，不支持在线预览</p>
                   </div>
                 </div>
               )}
@@ -274,34 +284,34 @@ export default function ModelCardPage() {
           <div className="space-y-4">
             {isLoadingCommits ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                <span className="ml-2 text-sm text-gray-500">加载中...</span>
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground/80" />
+                <span className="ml-2 text-sm text-muted-foreground">加载中...</span>
               </div>
             ) : commits.length > 0 ? (
               <div className="border rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-gray-50 border-b">
+                  <thead className="bg-muted/30 border-b">
                     <tr>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">提交信息</th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">提交ID</th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">作者</th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">时间</th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">详情</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">提交信息</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">提交ID</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">作者</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">时间</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">详情</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {commits.map((commit) => (
-                      <tr key={commit.id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3 text-sm text-gray-900">
+                      <tr key={commit.id} className="hover:bg-muted/30">
+                        <td className="px-4 py-3 text-sm text-foreground">
                           <div className="max-w-md truncate" title={commit.message}>
                             {truncateCommitMessage(commit.message)}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 font-mono">{commit.id.substring(0, 8)}</td>
-                        <td className="px-4 py-3 text-sm text-gray-600">
+                        <td className="px-4 py-3 text-sm text-muted-foreground font-mono">{commit.id.substring(0, 8)}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
                           {commit.author.name || commit.author.username}
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600">{formatCommitTime(commit.timestamp)}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">{formatCommitTime(commit.timestamp)}</td>
                         <td className="px-4 py-3">
                           <button
                             onClick={() => {
@@ -309,7 +319,7 @@ export default function ModelCardPage() {
                                 window.open(`${model.giteaRepo.htmlUrl}/commit/${commit.id}`, "_blank")
                               }
                             }}
-                            className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                            className="text-sm text-primary hover:text-primary hover:underline"
                           >
                             详情
                           </button>
@@ -320,8 +330,8 @@ export default function ModelCardPage() {
                 </table>
               </div>
             ) : (
-              <div className="text-center py-12 text-gray-500">
-                <GitCommit className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <div className="text-center py-12 text-muted-foreground">
+                <GitCommit className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
                 <p>暂无提交记录</p>
               </div>
             )}

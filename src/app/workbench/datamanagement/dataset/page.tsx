@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import { Plus, Search, RefreshCw, MoreVertical, Trash2 } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
-import { Dataset } from "@/src/lib/types"
 import Link from "next/link"
 import {
   DropdownMenu,
@@ -13,9 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu"
-import { S3Provider } from "@/src/app/storage/provider/s3"
-import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
-import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
+import { useDatasetStore } from "@/src/lib/stores/dataset-store"
 
 export default function DatasetPage() {
     const router = useRouter()
@@ -23,228 +20,17 @@ export default function DatasetPage() {
     const [searchQuery, setSearchQuery] = useState("")
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
-    const [datasets, setDatasets] = useState<Dataset[]>([])
-    
-    // 从数据库加载数据集元数据
+
+    const datasets = useDatasetStore((s) => s.datasets)
+    const fetchDatasets = useDatasetStore((s) => s.fetchDatasets)
+    const deleteDataset = useDatasetStore((s) => s.deleteDataset)
+
     useEffect(() => {
-        const loadDatasets = async () => {
-            try {
-                const items = await getDatasets()
-                setDatasets(items)
-            } catch (error) {
-                console.error("Failed to load datasets metadata:", error)
-            }
-        }
+        void fetchDatasets()
+    }, [fetchDatasets])
 
-        loadDatasets()
-
-        const handleDatasetsUpdated = () => {
-            loadDatasets()
-        }
-
-        window.addEventListener("datasetsUpdated", handleDatasetsUpdated)
-        return () => {
-            window.removeEventListener("datasetsUpdated", handleDatasetsUpdated)
-        }
-    }, [])
-    
     const handleCreateNewVersion = (datasetId: string) => {
         router.push(`/workbench/datamanagement/dataset/create-new-version?datasetId=${datasetId}`)
-    }
-
-    // 删除数据集
-    const handleDeleteDataset = async (datasetId: string) => {
-        // 确认删除
-        if (!confirm("确定要删除该数据集吗？此操作不可恢复。")) {
-            return
-        }
-
-        try {
-            // 先找到要删除的数据集（用于后续删除S3文件）
-            const datasetToDelete = datasets.find((dataset) => dataset.id === datasetId)
-
-            if (!datasetToDelete) {
-                return
-            }
-
-            // 如果是本地上传的数据集，需要从 S3 删除所有版本的文件
-            // 在删除UI之前先删除S3文件，确保数据一致性
-            if (datasetToDelete.uploadType === "local") {
-                try {
-                    // 获取存储配置
-                    const storageConfig = getStorageConfig()
-                    const s3Provider = new S3Provider(storageConfig)
-                    
-                    // 收集所有需要删除的文件
-                    const allFilesToDelete: Array<{ fileName: string; fileKey: string }> = []
-                    
-                    // 1. 从数据集本身获取初始版本的文件
-                    if (datasetToDelete.files && datasetToDelete.files.length > 0) {
-                        datasetToDelete.files.forEach((file) => {
-                            if (file.fileKey) {
-                                allFilesToDelete.push({
-                                    fileName: file.fileName,
-                                    fileKey: file.fileKey,
-                                })
-                            }
-                        })
-                    }
-                    
-                    // 2. 从版本数据中获取所有版本的文件
-                    try {
-                        const versions = await getDatasetVersions()
-
-                        // 查找所有属于该数据集的版本
-                        const datasetVersions = versions.filter((v) => {
-                            // 如果有datasetId字段，直接匹配
-                            if (v.datasetId) {
-                                return v.datasetId === datasetId
-                            }
-                            // 否则，如果是本地上传且有文件，通过文件路径判断
-                            // 文件路径格式：datasets/${dataset.name}/${version}/...
-                            if (v.uploadType === "local" && v.files && v.files.length > 0) {
-                                const firstFileKey = v.files[0].fileKey
-                                if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
-                                    return true
-                                }
-                            }
-                            return false
-                        })
-
-                        // 收集所有版本的文件
-                        datasetVersions.forEach((version) => {
-                            if (version.files && version.files.length > 0) {
-                                version.files.forEach((file) => {
-                                    if (file.fileKey && !allFilesToDelete.some((f) => f.fileKey === file.fileKey)) {
-                                        allFilesToDelete.push({
-                                            fileName: file.fileName,
-                                            fileKey: file.fileKey,
-                                        })
-                                    }
-                                })
-                            }
-                        })
-
-                        // 删除版本数据
-                        const remainingVersions = versions.filter((v) => {
-                            if (v.datasetId) {
-                                return v.datasetId !== datasetId
-                            }
-                            // 兼容旧数据：通过文件路径判断
-                            if (v.uploadType === "local" && v.files && v.files.length > 0) {
-                                const firstFileKey = v.files[0].fileKey
-                                if (firstFileKey && firstFileKey.startsWith(`datasets/${datasetToDelete.name}/`)) {
-                                    return false
-                                }
-                            }
-                            return true
-                        })
-                        await replaceDatasetVersions(remainingVersions)
-                    } catch (error) {
-                        console.error("解析版本数据失败:", error)
-                    }
-                    
-                    // 删除所有文件
-                    if (allFilesToDelete.length > 0) {
-                        const deletePromises = allFilesToDelete.map(async (file) => {
-                            try {
-                                await s3Provider.deleteFile(file.fileKey)
-                                console.log("✓ S3 文件删除成功:", file.fileKey)
-                                return { success: true, file: file.fileName, key: file.fileKey }
-                            } catch (error) {
-                                console.error(`✗ 删除文件失败 ${file.fileKey}:`, error)
-                                if (error instanceof Error) {
-                                    console.error("错误详情:", error.message)
-                                    if (error.stack) {
-                                        console.error("错误堆栈:", error.stack)
-                                    }
-                                }
-                                return { success: false, file: file.fileName, key: file.fileKey, error: error instanceof Error ? error.message : String(error) }
-                            }
-                        })
-                        
-                        const results = await Promise.all(deletePromises)
-                        const successCount = results.filter(r => r.success).length
-                        const failedResults = results.filter(r => !r.success)
-                        
-                        if (failedResults.length > 0) {
-                            console.error("删除失败的文件:")
-                            failedResults.forEach(result => {
-                                console.error(`  - ${result.file} (${result.key}): ${result.error}`)
-                            })
-                            alert(`警告：成功删除 ${successCount}/${allFilesToDelete.length} 个文件，部分文件删除失败。\n\n失败的文件:\n${failedResults.map(r => `- ${r.file}`).join('\n')}\n\n请检查控制台日志获取详细信息。`)
-                        } else {
-                            console.log(`✓ 成功删除所有版本的文件，共 ${allFilesToDelete.length} 个文件`)
-                        }
-                    } else {
-                        console.warn("没有找到需要删除的文件")
-                    }
-                } catch (s3Error) {
-                    console.error("删除S3文件时出错:", s3Error)
-                    if (s3Error instanceof Error) {
-                        console.error("错误详情:", s3Error.message)
-                        if (s3Error.stack) {
-                            console.error("错误堆栈:", s3Error.stack)
-                        }
-                    }
-                    const errorMessage = s3Error instanceof Error ? s3Error.message : "未知错误"
-                    alert(`删除S3文件时出错: ${errorMessage}\n\n数据集信息已从列表中移除，但S3文件可能未完全删除，请手动检查。`)
-                }
-            } else if (datasetToDelete.uploadType === "link" && datasetToDelete.giteaRepo) {
-                // 公共链接类型，需要删除 Gitea 仓库和版本数据
-                try {
-                    // 删除 Gitea 仓库
-                    const { giteaService } = await import("@/src/services/gitea")
-                    await giteaService.deleteRepository(
-                        datasetToDelete.giteaRepo.owner,
-                        datasetToDelete.giteaRepo.repo
-                    )
-                    console.log("✓ Gitea 仓库删除成功:", `${datasetToDelete.giteaRepo.owner}/${datasetToDelete.giteaRepo.repo}`)
-                } catch (giteaError) {
-                    console.error("删除 Gitea 仓库失败:", giteaError)
-                    if (giteaError instanceof Error) {
-                        console.error("错误详情:", giteaError.message)
-                    }
-                    // 即使 Gitea 删除失败，也继续删除本地数据
-                    alert(`警告：删除 Gitea 仓库失败，但数据集信息已从列表中移除。\n错误: ${giteaError instanceof Error ? giteaError.message : "未知错误"}`)
-                }
-                
-                // 删除版本数据
-                try {
-                    const versions = await getDatasetVersions()
-                    const remainingVersions = versions.filter((v) => {
-                        if (v.datasetId) {
-                            return v.datasetId !== datasetId
-                        }
-                        return true
-                    })
-                    await replaceDatasetVersions(remainingVersions)
-                } catch (error) {
-                    console.error("删除版本数据失败:", error)
-                }
-            }
-
-            // 从 UI 中移除
-            const updatedDatasets = datasets.filter((dataset) => dataset.id !== datasetId)
-            setDatasets(updatedDatasets)
-            await replaceDatasets(updatedDatasets)
-
-            // 触发更新事件
-            window.dispatchEvent(new Event("datasetsUpdated"))
-        } catch (error) {
-            console.error("删除数据集失败:", error)
-            if (error instanceof Error) {
-                console.error("错误详情:", error.message, error.stack)
-            }
-            alert("删除数据集失败，请重试")
-            // 重新加载数据
-            try {
-                const items = await getDatasets()
-                setDatasets(items)
-            } catch (e) {
-                console.error("Failed to reload datasets:", e)
-            }
-        }
     }
 
     // 过滤数据集
@@ -282,7 +68,7 @@ export default function DatasetPage() {
                 <div className="flex items-center gap-4">
                     {/* 创建数据集按钮 */}
                     <Link href= "/workbench/datamanagement/dataset/create-dataset">
-                        <Button className="bg-blue-600 hover:bg-blue-700">
+                        <Button className="bg-primary hover:bg-primary/90">
                             <Plus className="h-4 w-4 mr-2" />
                             创建数据集
                         </Button>
@@ -315,7 +101,7 @@ export default function DatasetPage() {
             <div className="border rounded-lg bg-white overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full">
-                        <thead className="bg-gray-50 border-b">
+                        <thead className="bg-muted/30 border-b">
                             <tr>
                                 <th className="px-4 py-3 text-left text-sm font-medium text-text-background">
                                     数据集名称/ID
@@ -346,20 +132,20 @@ export default function DatasetPage() {
                         <tbody className="divide-y">
                             {paginatedDatasets.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                                    <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
                                         暂无数据
                                     </td>
                                 </tr>
                             ) : (
                                 paginatedDatasets.map((dataset) => (
-                                    <tr key={dataset.id} className="hover:bg-gray-50">
+                                    <tr key={dataset.id} className="hover:bg-muted/30">
                                         <td className="px-4 py-3">
                                             <Link href={`/workbench/datamanagement/dataset/dataset-details/${dataset.id}`}>
-                                                <div className="cursor-pointer hover:text-blue-600">
-                                                    <div className="text-sm font-medium text-gray-900">
+                                                <div className="cursor-pointer hover:text-primary">
+                                                    <div className="text-sm font-medium text-foreground">
                                                         {dataset.name}
                                                     </div>
-                                                    <div className="text-xs text-gray-500 mt-1">
+                                                    <div className="text-xs text-muted-foreground mt-1">
                                                         {dataset.id}
                                                     </div>
                                                 </div>
@@ -388,7 +174,7 @@ export default function DatasetPage() {
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    className="text-blue-600 hover:text-blue-700"
+                                                    className="text-primary hover:text-primary/90"
                                                     onClick={() => handleCreateNewVersion(dataset.id)}
                                                 >
                                                     新建版本
@@ -402,8 +188,8 @@ export default function DatasetPage() {
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem
                                                             variant="destructive"
-                                                            onClick={() => handleDeleteDataset(dataset.id)}
-                                                            className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                                                            onClick={() => deleteDataset(dataset.id)}
+                                                            className="text-destructive focus:text-destructive focus:bg-destructive/10"
                                                         >
                                                             <Trash2 className="h-4 w-4 mr-2" />
                                                             删除
@@ -439,8 +225,8 @@ export default function DatasetPage() {
                                 onClick={() => setCurrentPage(page)}
                                 className={`px-3 py-1 text-sm rounded ${
                                     currentPage === page
-                                        ? "bg-blue-600 text-white"
-                                        : "text-gray-600 hover:bg-gray-100"
+                                        ? "bg-primary text-white"
+                                        : "text-muted-foreground hover:bg-muted"
                                 }`}
                             >
                                 {page}
@@ -475,5 +261,5 @@ export default function DatasetPage() {
                 </div>
             </div>
       </div>
-    )   
+    )
 }

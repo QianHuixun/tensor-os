@@ -16,30 +16,30 @@ export const getFileIcon = (fileName: string) => {
     case "css":
     case "xml":
     case "jinja":
-      return <Code className="h-5 w-5 text-blue-500" />
+      return <Code className="h-5 w-5 text-primary" />
     case "png":
     case "jpg":
     case "jpeg":
     case "gif":
     case "svg":
     case "webp":
-      return <ImageIcon className="h-5 w-5 text-green-500" />
+      return <ImageIcon className="h-5 w-5 text-chart-2" />
     case "zip":
     case "tar":
     case "gz":
     case "rar":
     case "7z":
-      return <Archive className="h-5 w-5 text-purple-500" />
+      return <Archive className="h-5 w-5 text-chart-3" />
     case "md":
     case "txt":
     case "readme":
-      return <FileText className="h-5 w-5 text-orange-500" />
+      return <FileText className="h-5 w-5 text-chart-5" />
     case "safetensors":
     case "bin":
     case "pt":
     case "pth":
-      return <File className="h-5 w-5 text-indigo-500" />
+      return <File className="h-5 w-5 text-chart-3" />
     default:
-      return <File className="h-5 w-5 text-gray-400" />
+      return <File className="h-5 w-5 text-muted-foreground/80" />
   }
 }

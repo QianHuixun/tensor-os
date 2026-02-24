@@ -61,16 +61,16 @@ export default function DatasetDetailsPage() {
 
   if (!dataset) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-muted/30 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-500">加载中...</p>
+          <p className="text-muted-foreground">加载中...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/30">
       <div className="max-w-8xl mx-auto p-6">
         <div className="mb-6">
           <div className="flex items-center justify-between mb-4">
@@ -79,18 +79,18 @@ export default function DatasetDetailsPage() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="flex items-center gap-3">
-                <Folder className="h-6 w-6 text-gray-600" />
+                <Folder className="h-6 w-6 text-muted-foreground" />
                 <h1 className="text-2xl font-bold">{dataset.name}</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button onClick={handleCreateNewVersion} className="bg-blue-600 hover:bg-blue-700">
+              <Button onClick={handleCreateNewVersion} className="bg-primary hover:bg-primary/90">
                 新建版本
               </Button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm text-gray-600">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm text-muted-foreground">
             <div>
               <span className="font-medium">数据格式:</span> {dataset.dataFormat}
             </div>
@@ -126,12 +126,12 @@ export default function DatasetDetailsPage() {
                   }}
                   className={`p-3 rounded-lg cursor-pointer transition-colors ${
                     selectedVersion?.version === version.version
-                      ? "bg-blue-50 border border-blue-200"
-                      : "hover:bg-gray-50 border border-transparent"
+                      ? "bg-primary/10 border border-primary/30"
+                      : "hover:bg-muted/30 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-medium text-gray-900">{version.version}</span>
+                    <span className="font-medium text-foreground">{version.version}</span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -150,14 +150,14 @@ export default function DatasetDetailsPage() {
                             e.stopPropagation()
                             handleDeleteVersionClick(version)
                           }}
-                          className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                          className="text-destructive focus:text-destructive focus:bg-destructive/10"
                         >
                           删除版本
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-muted-foreground">
                     数据量 {version.files?.length || 0} · 版本描述 {version.description || "无"}...
                   </div>
                 </div>
@@ -174,8 +174,8 @@ export default function DatasetDetailsPage() {
                       onClick={() => setActiveTab("preview")}
                       className={`py-3 px-1 border-b-2 transition-colors ${
                         activeTab === "preview"
-                          ? "border-blue-600 text-blue-600 font-medium"
-                          : "border-transparent text-gray-500 hover:text-gray-700"
+                          ? "border-primary text-primary font-medium"
+                          : "border-transparent text-muted-foreground hover:text-foreground/80"
                       }`}
                     >
                       数据预览
@@ -184,8 +184,8 @@ export default function DatasetDetailsPage() {
                       onClick={() => setActiveTab("details")}
                       className={`py-3 px-1 border-b-2 transition-colors ${
                         activeTab === "details"
-                          ? "border-blue-600 text-blue-600 font-medium"
-                          : "border-transparent text-gray-500 hover:text-gray-700"
+                          ? "border-primary text-primary font-medium"
+                          : "border-transparent text-muted-foreground hover:text-foreground/80"
                       }`}
                     >
                       版本详情
@@ -197,7 +197,7 @@ export default function DatasetDetailsPage() {
                   {activeTab === "preview" ? (
                     <div className="flex gap-6 h-[calc(100vh-400px)]">
                       <div className="w-80 border rounded-lg overflow-hidden">
-                        <div className="p-3 bg-gray-50 border-b font-medium text-sm">
+                        <div className="p-3 bg-muted/30 border-b font-medium text-sm">
                           文件列表 ({selectedVersion.files?.length || 0})
                         </div>
                         <div className="overflow-y-auto h-[calc(100vh-450px)]">
@@ -206,25 +206,25 @@ export default function DatasetDetailsPage() {
                               <div
                                 key={index}
                                 onClick={() => handleFileSelect(file)}
-                                className={`p-3 border-b cursor-pointer hover:bg-gray-50 transition-colors ${
+                                className={`p-3 border-b cursor-pointer hover:bg-muted/30 transition-colors ${
                                   selectedFile?.fileKey === file.fileKey
-                                    ? "bg-blue-50 border-l-2 border-l-blue-600"
+                                    ? "bg-primary/10 border-l-2 border-l-blue-600"
                                     : ""
                                 }`}
                               >
                                 <div className="flex items-center gap-2 mb-1">
-                                  <FileText className="h-4 w-4 text-gray-400" />
-                                  <span className="text-sm font-medium text-gray-900 truncate">
+                                  <FileText className="h-4 w-4 text-muted-foreground/80" />
+                                  <span className="text-sm font-medium text-foreground truncate">
                                     {file.fileName}
                                   </span>
                                 </div>
-                                <div className="text-xs text-gray-500">
+                                <div className="text-xs text-muted-foreground">
                                   {formatFileSize(file.fileSize)}
                                 </div>
                               </div>
                             ))
                           ) : (
-                            <div className="p-6 text-center text-gray-500">暂无文件</div>
+                            <div className="p-6 text-center text-muted-foreground">暂无文件</div>
                           )}
                         </div>
                       </div>
@@ -232,22 +232,22 @@ export default function DatasetDetailsPage() {
                       <div className="flex-1 border rounded-lg overflow-hidden">
                         {selectedFile ? (
                           <div className="h-full flex flex-col">
-                            <div className="p-3 bg-gray-50 border-b">
+                            <div className="p-3 bg-muted/30 border-b">
                               <div className="text-sm font-medium">{selectedFile.fileName}</div>
-                              <div className="text-xs text-gray-500 mt-1">
+                              <div className="text-xs text-muted-foreground mt-1">
                                 存储于您的TOS路径: {selectedFile.fileKey}
                               </div>
                             </div>
                             <div className="flex-1 overflow-auto p-4">
                               {isLoadingContent ? (
                                 <div className="flex items-center justify-center h-full">
-                                  <p className="text-gray-500">加载中...</p>
+                                  <p className="text-muted-foreground">加载中...</p>
                                 </div>
                               ) : contentError ? (
                                 <div className="flex items-center justify-center h-full">
                                   <div className="text-center">
-                                    <Info className="h-12 w-12 text-yellow-500 mx-auto mb-3" />
-                                    <p className="text-gray-600">{contentError}</p>
+                                    <Info className="h-12 w-12 text-chart-4 mx-auto mb-3" />
+                                    <p className="text-muted-foreground">{contentError}</p>
                                   </div>
                                 </div>
                               ) : (
@@ -260,8 +260,8 @@ export default function DatasetDetailsPage() {
                         ) : (
                           <div className="h-full flex items-center justify-center">
                             <div className="text-center">
-                              <Folder className="h-16 w-16 text-blue-400 mx-auto mb-4" />
-                              <p className="text-gray-500">请选择一个文件预览</p>
+                              <Folder className="h-16 w-16 text-primary/80 mx-auto mb-4" />
+                              <p className="text-muted-foreground">请选择一个文件预览</p>
                             </div>
                           </div>
                         )}
@@ -271,17 +271,17 @@ export default function DatasetDetailsPage() {
                     <div className="space-y-6 h-133">
                       <div>
                         <h3 className="text-lg font-semibold mb-2">{selectedVersion.version}</h3>
-                        <p className="text-gray-600 mb-4">{selectedVersion.description || "无描述"}</p>
+                        <p className="text-muted-foreground mb-4">{selectedVersion.description || "无描述"}</p>
                       </div>
 
                       <div className="grid grid-cols-2 gap-6">
                         <div>
-                          <div className="text-sm text-gray-500 mb-1">数据量</div>
+                          <div className="text-sm text-muted-foreground mb-1">数据量</div>
                           <div className="text-lg font-semibold">{selectedVersion.files?.length || 0}</div>
                         </div>
                         <div />
                         <div>
-                          <div className="text-sm text-gray-500 mb-1">创建时间</div>
+                          <div className="text-sm text-muted-foreground mb-1">创建时间</div>
                           <div className="text-lg font-semibold">
                             {selectedVersion.createTime
                               ? new Date(selectedVersion.createTime)
@@ -297,7 +297,7 @@ export default function DatasetDetailsPage() {
                           </div>
                         </div>
                         <div>
-                          <div className="text-sm text-gray-500 mb-1">更新时间</div>
+                          <div className="text-sm text-muted-foreground mb-1">更新时间</div>
                           <div className="text-lg font-semibold">
                             {selectedVersion.updateTime
                               ? new Date(selectedVersion.updateTime)
@@ -330,8 +330,8 @@ export default function DatasetDetailsPage() {
             ) : (
               <div className="h-[calc(100vh-300px)] flex items-center justify-center">
                 <div className="text-center">
-                  <Folder className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-500">请选择一个版本查看详情</p>
+                  <Folder className="h-16 w-16 text-muted-foreground/80 mx-auto mb-4" />
+                  <p className="text-muted-foreground">请选择一个版本查看详情</p>
                 </div>
               </div>
             )}
@@ -343,7 +343,7 @@ export default function DatasetDetailsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogMedia>
-              <AlertTriangle className="h-8 w-8 text-red-500" />
+              <AlertTriangle className="h-8 w-8 text-destructive" />
             </AlertDialogMedia>
             <AlertDialogTitle>确认删除版本</AlertDialogTitle>
             <AlertDialogDescription>

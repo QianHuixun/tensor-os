@@ -19,11 +19,14 @@ import {
     DialogTitle,
     DialogDescription,
 } from "@/src/components/ui/dialog"
+import { ProgressBar } from "@/src/components/ui/progress-bar"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import type { Dataset, DatasetVersion } from "@/src/lib/types"
 import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
+import { useDatasetStore } from "@/src/lib/stores/dataset-store"
+import { useDatasetVersionStore } from "@/src/lib/stores/dataset-version-store"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { formatDateTime } from "@/src/lib/utils/formatdatetime"
 
@@ -31,6 +34,8 @@ export default function CreateNewVersionPage() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const datasetId = searchParams.get("datasetId")
+    const updateDataset = useDatasetStore((s) => s.updateDataset)
+    const addVersion = useDatasetVersionStore((s) => s.addVersion)
     
     const [dataset, setDataset] = useState<Dataset | null>(null)
     const [version, setVersion] = useState("")
@@ -288,9 +293,12 @@ export default function CreateNewVersionPage() {
                         }
 
                         await replaceDatasets(datasets)
-
-                        // 触发更新事件，让列表页面刷新
-                        window.dispatchEvent(new Event("datasetsUpdated"))
+                        addVersion(versionData)
+                        updateDataset(dataset.id, {
+                            latestVersion: version,
+                            dataVolume: uploadedFiles.length,
+                            updateTime: formattedTime,
+                        })
                     }
                 } catch (error) {
                     console.error("更新数据集信息失败:", error)
@@ -394,9 +402,12 @@ export default function CreateNewVersionPage() {
                             }
 
                             await replaceDatasets(datasets)
-
-                            // 触发更新事件，让列表页面刷新
-                            window.dispatchEvent(new Event("datasetsUpdated"))
+                            addVersion(versionData)
+                            updateDataset(dataset.id, {
+                                latestVersion: version,
+                                updateTime: formattedTime,
+                                publicLink: datasets[datasetIndex].publicLink || trimmedPublicLink,
+                            })
                         }
                     } catch (error) {
                         console.error("更新数据集信息失败:", error)
@@ -447,16 +458,16 @@ export default function CreateNewVersionPage() {
     // 如果数据集未加载，显示加载状态
     if (!dataset) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+            <div className="min-h-screen bg-muted/30 flex items-center justify-center">
                 <div className="text-center">
-                    <p className="text-gray-500">加载中...</p>
+                    <p className="text-muted-foreground">加载中...</p>
                 </div>
             </div>
         )
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-muted/30">
             <div className="max-w-4xl mx-auto p-6 space-y-6">
                 {/* 头部 */}
                 <div className="flex items-center gap-4">
@@ -480,7 +491,7 @@ export default function CreateNewVersionPage() {
                                     <div className="flex items-center gap-2">
                                         <FieldLabel htmlFor="version">
                                             版本号
-                                            <span className="text-red-500 ml-1">*</span>
+                                            <span className="text-destructive ml-1">*</span>
                                         </FieldLabel>
                                     </div>
                                     <Input
@@ -515,10 +526,10 @@ export default function CreateNewVersionPage() {
                                                 setDescription(e.target.value)
                                             }
                                         }}
-                                        className="w-full min-h-[100px] px-3 py-2 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        className="w-full min-h-[100px] px-3 py-2 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                                         rows={4}
                                     />
-                                    <div className="text-right text-xs text-gray-500 mt-1">
+                                    <div className="text-right text-xs text-muted-foreground mt-1">
                                         {description.length}/{maxDescriptionLength}
                                     </div>
                                 </Field>
@@ -533,9 +544,9 @@ export default function CreateNewVersionPage() {
                                 <Field>
                                     <FieldLabel>
                                         用途与格式
-                                        <span className="text-red-500 ml-1">*</span>
+                                        <span className="text-destructive ml-1">*</span>
                                     </FieldLabel>
-                                    <div className="text-sm text-gray-700 p-3 bg-gray-50 rounded border">
+                                    <div className="text-sm text-foreground/80 p-3 bg-muted/30 rounded border">
                                         {dataset?.dataFormat || "加载中..."}
                                     </div>
                                 </Field>
@@ -550,7 +561,7 @@ export default function CreateNewVersionPage() {
                                 <Field>
                                     <FieldLabel>
                                         文件上传
-                                        <span className="text-red-500 ml-1">*</span>
+                                        <span className="text-destructive ml-1">*</span>
                                     </FieldLabel>
                                     
                                     {/* 上传方式选择 */}
@@ -614,8 +625,8 @@ export default function CreateNewVersionPage() {
                                                     ${isDragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:bg-accent/50"}
                                                 `}
                                             >
-                                                <Cloud className="h-12 w-12 text-gray-400 mb-4" />
-                                                <p className="text-sm text-gray-600 mb-2">
+                                                <Cloud className="h-12 w-12 text-muted-foreground/80 mb-4" />
+                                                <p className="text-sm text-muted-foreground mb-2">
                                                     点击此处上传文件,可拖拽多个文件或文件夹到此处上传
                                                 </p>
                                             </div>
@@ -632,14 +643,14 @@ export default function CreateNewVersionPage() {
                                                         return (
                                                             <div
                                                                 key={index}
-                                                                className="flex items-center justify-between p-3 bg-gray-50 border rounded-md"
+                                                                className="flex items-center justify-between p-3 bg-muted/30 border rounded-md"
                                                             >
                                                                 <div className="flex items-center gap-2 flex-1 min-w-0">
                                                                     <div className="flex-1 min-w-0">
-                                                                        <div className="text-sm font-medium text-gray-900 truncate" title={displayPath}>
+                                                                        <div className="text-sm font-medium text-foreground truncate" title={displayPath}>
                                                                             {displayPath}
                                                                         </div>
-                                                                        <div className="text-xs text-gray-500">
+                                                                        <div className="text-xs text-muted-foreground">
                                                                             {formatFileSize(file.size)}
                                                                         </div>
                                                                     </div>
@@ -647,9 +658,9 @@ export default function CreateNewVersionPage() {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleRemoveFile(index)}
-                                                                    className="ml-2 p-1 hover:bg-gray-200 rounded"
+                                                                    className="ml-2 p-1 hover:bg-muted rounded"
                                                                 >
-                                                                    <X className="h-4 w-4 text-gray-500" />
+                                                                    <X className="h-4 w-4 text-muted-foreground" />
                                                                 </button>
                                                             </div>
                                                         )
@@ -659,9 +670,9 @@ export default function CreateNewVersionPage() {
 
                                             {/* 错误提示 */}
                                             {fileError && (
-                                                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-md">
-                                                    <AlertCircle className="h-5 w-5 text-red-500 mt-0.5 shrink-0" />
-                                                    <p className="text-sm text-red-700">{fileError}</p>
+                                                <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
+                                                    <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
+                                                    <p className="text-sm text-destructive">{fileError}</p>
                                                 </div>
                                             )}
                                         </div>
@@ -676,13 +687,13 @@ export default function CreateNewVersionPage() {
                                                 onChange={(e) => setPublicLink(e.target.value)}
                                                 disabled={dataset?.uploadType === "link" && !!dataset?.publicLink}
                                             />
-                                            <div className="text-sm text-gray-600">
+                                            <div className="text-sm text-muted-foreground">
                                                 {dataset?.uploadType === "link" && dataset?.publicLink
                                                     ? `新建版本必须使用相同的公共链接。原始链接: ${dataset.publicLink}`
                                                     : "请输入可公开访问的数据集链接地址（Git 仓库链接）"}
                                             </div>
                                             {dataset?.uploadType === "link" && dataset?.publicLink && (
-                                                <div className="text-sm text-blue-600 bg-blue-50 p-2 rounded">
+                                                <div className="text-sm text-primary bg-primary/10 p-2 rounded">
                                                     提示：新建版本将在 Gitea 仓库基础上执行一次 Git push，使用相同的链接。
                                                 </div>
                                             )}
@@ -709,24 +720,19 @@ export default function CreateNewVersionPage() {
                             <div className="space-y-4 py-4">
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between text-sm">
-                                        <span className="text-gray-600">
+                                        <span className="text-muted-foreground">
                                             {uploadType === "local" 
                                                 ? `当前文件: ${currentUploadFile || "准备中..."}`
                                                 : currentUploadFile || "准备中..."}
                                         </span>
                                         {uploadType === "local" && (
-                                        <span className="text-gray-600 font-medium">
+                                        <span className="text-muted-foreground font-medium">
                                             {uploadedCount} / {selectedFiles.length}
                                         </span>
                                         )}
                                     </div>
-                                    <div className="w-full bg-gray-200 rounded-full h-2.5">
-                                        <div
-                                            className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
-                                            style={{ width: `${uploadProgress}%` }}
-                                        />
-                                    </div>
-                                    <div className="text-sm text-gray-500 text-center">
+                                    <ProgressBar value={uploadProgress} aria-label="上传进度" />
+                                    <div className="text-sm text-muted-foreground text-center">
                                         进度: {uploadProgress}%
                                     </div>
                                 </div>
@@ -738,7 +744,7 @@ export default function CreateNewVersionPage() {
                     <div className="flex items-center gap-4 fixed right-252 bottom-3">
                         <Button
                             type="submit"
-                            className="bg-blue-600 hover:bg-blue-700"
+                            className="bg-primary hover:bg-primary/90"
                             disabled={isUploading}
                         >
                             {isUploading ? "上传中..." : "新建"}

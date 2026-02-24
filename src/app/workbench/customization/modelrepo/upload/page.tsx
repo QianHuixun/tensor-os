@@ -12,14 +12,17 @@ import {
   FieldLabel,
 } from "@/src/components/ui/field"
 import { Card, CardContent } from "@/src/components/ui/card"
+import { ProgressBar } from "@/src/components/ui/progress-bar"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { getModels, replaceModels } from "@/src/services/metadata"
+import { useModelStore } from "@/src/lib/stores/model-store"
 
 export default function ModelUploadPage() {
   const router = useRouter()
+  const addModel = useModelStore((s) => s.addModel)
   const [modelName, setModelName] = useState("")
   const [uploadType, setUploadType] = useState<"local" | "link" | null>(null)
   const [publicLink, setPublicLink] = useState("")
@@ -191,11 +194,12 @@ export default function ModelUploadPage() {
             baseModel: "-",
             source: "本地上传",
             uploadType: "local",
-            uploadMode: "folder",
+            uploadMode: "folder" as const,
             createdAt: new Date().toISOString(),
           }
 
           await replaceModels([...existingModels, newModel])
+          addModel(newModel)
         }
       } else if (uploadType === "link" && processedPublicLink) {
         // 公共链接匹配：创建 Gitea 仓库并上传文件
@@ -256,9 +260,7 @@ export default function ModelUploadPage() {
             }
 
             await replaceModels([...existingModels, newModel])
-
-            // 触发更新事件
-            window.dispatchEvent(new Event("modelRepoUpdated"))
+            addModel(newModel)
 
             // 延迟关闭进度弹窗并跳转
             setTimeout(() => {
@@ -315,6 +317,7 @@ export default function ModelUploadPage() {
         }
 
         await replaceModels([...existingModels, newModel])
+        addModel(newModel)
 
           console.log("Gitea 仓库创建成功:", result.repository)
           console.log("上传的文件:", result.uploadedFiles)
@@ -353,9 +356,6 @@ export default function ModelUploadPage() {
         }
       }
 
-      // 触发自定义事件，通知模型仓库页面更新
-      window.dispatchEvent(new Event("modelRepoUpdated"))
-
       // 延迟关闭进度弹窗并跳转
       setTimeout(() => {
         setShowProgressDialog(false)
@@ -381,11 +381,11 @@ export default function ModelUploadPage() {
       <div className="flex items-center gap-2">
         <button
           onClick={() => router.back()}
-          className="flex items-center justify-center w-8 h-8 hover:bg-gray-100 rounded-md transition-colors"
+          className="flex items-center justify-center w-8 h-8 hover:bg-muted rounded-md transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <span className="text-lg text-gray-600">模型仓库</span>
+        <span className="text-lg text-muted-foreground">模型仓库</span>
       </div>
 
       <h1 className="text-3xl font-bold text-center">模型上传</h1>
@@ -396,7 +396,7 @@ export default function ModelUploadPage() {
             {/* 模型名称 */}
             <Field>
               <FieldLabel htmlFor="model-name">
-                模型名称 <span className="text-red-500">*</span>
+                模型名称 <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
                 id="model-name"
@@ -410,7 +410,7 @@ export default function ModelUploadPage() {
             {/* 模型文件 */}
             <Field>
               <FieldLabel>
-                模型文件 <span className="text-red-500">*</span>
+                模型文件 <span className="text-destructive">*</span>
               </FieldLabel>
               <div className="space-y-3">
                 {/* 上传方式选择 */}
@@ -461,16 +461,16 @@ export default function ModelUploadPage() {
                         border-2 border-dashed rounded-lg p-6 text-center cursor-pointer
                         transition-colors min-h-[240px] flex flex-col items-center justify-center
                         ${isDragging 
-                          ? "border-blue-500 bg-blue-50" 
-                          : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
+                          ? "border-primary bg-primary/10" 
+                          : "border-border hover:border-border hover:bg-muted/30"
                         }
                       `}
                     >
-                      <Folder className={`h-12 w-12 mx-auto mb-3 ${isDragging ? "text-blue-500" : "text-gray-400"}`} />
-                      <p className="text-sm text-gray-600 mb-2">
+                      <Folder className={`h-12 w-12 mx-auto mb-3 ${isDragging ? "text-primary" : "text-muted-foreground/80"}`} />
+                      <p className="text-sm text-muted-foreground mb-2">
                         点击或拖拽文件夹到此区域上传
                       </p>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-muted-foreground/80">
                         将保留文件夹结构
                       </p>
                     </div>
@@ -478,22 +478,22 @@ export default function ModelUploadPage() {
                     {/* 已选择的文件夹列表 */}
                     {selectedFiles.length > 0 && (
                       <div className="space-y-2 py-3">
-                        <p className="text-sm text-gray-600 font-medium">
+                        <p className="text-sm text-muted-foreground font-medium">
                           已选择文件夹 ({getFolders().length})
                         </p>
                         <div className="space-y-2 max-h-48 overflow-y-auto">
                           {getFolders().map((folder, index) => (
                             <div
                               key={`${folder.path}-${index}`}
-                              className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200"
+                              className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border border-border"
                             >
                               <div className="flex items-center gap-3 flex-1 min-w-0">
-                                <Folder className="h-5 w-5 text-blue-500 shrink-0" />
+                                <Folder className="h-5 w-5 text-primary shrink-0" />
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm text-gray-900 truncate">
+                                  <p className="text-sm text-foreground truncate">
                                     {folder.path}
                                   </p>
-                                  <p className="text-xs text-gray-500">
+                                  <p className="text-xs text-muted-foreground">
                                     {folder.fileCount} 个文件 · {formatFileSize(folder.totalSize)}
                                   </p>
                                 </div>
@@ -545,7 +545,7 @@ export default function ModelUploadPage() {
               type="button"
               onClick={handleConfirm}
               disabled={isUploading}
-              className="px-6 bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 bg-chart-3 hover:bg-chart-3/90 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? "上传中..." : "确认"}
             </Button>
@@ -561,19 +561,14 @@ export default function ModelUploadPage() {
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold">上传进度</h3>
                 {uploadProgress === 100 && (
-                  <div className="text-green-500 text-sm">✓ 完成</div>
+                  <div className="text-chart-2 text-sm">✓ 完成</div>
                 )}
               </div>
               
               {/* 进度条 */}
               <div className="space-y-2">
-                <div className="w-full bg-gray-200 rounded-full h-2.5">
-                  <div
-                    className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-                <div className="flex justify-between text-sm text-gray-600">
+                <ProgressBar value={uploadProgress} aria-label="上传进度" />
+                <div className="flex justify-between text-sm text-muted-foreground">
                   <span>{uploadProgress}%</span>
                   <span>{uploadedCount} / {selectedFiles.length} 个文件</span>
                 </div>
@@ -581,14 +576,14 @@ export default function ModelUploadPage() {
               
               {/* 当前上传的文件 */}
               {currentFile && (
-                <div className="text-sm text-gray-500 truncate">
+                <div className="text-sm text-muted-foreground truncate">
                   正在上传: {currentFile}
                 </div>
               )}
               
               {/* 上传完成提示 */}
               {uploadProgress === 100 && (
-                <div className="text-center text-sm text-gray-600">
+                <div className="text-center text-sm text-muted-foreground">
                   所有文件上传完成
                 </div>
               )}

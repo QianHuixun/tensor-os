@@ -1,18 +1,7 @@
 import { create } from 'zustand'
 import axios from 'axios'
 import { getBaseUrl } from '@/src/lib/urls/urls'
-import type { FavoriteItem } from '@/src/lib/types/favorites'
-
-interface FavoritesStore {
-  favorites: FavoriteItem[]
-  isLoading: boolean
-  error: string | null
-  fetchFavorites: () => Promise<void>
-  addFavorite: (item: FavoriteItem) => Promise<void>
-  removeFavorite: (url: string) => Promise<void>
-  isFavorite: (url: string) => boolean
-  toggleFavorite: (item: FavoriteItem) => Promise<void>
-}
+import type { FavoriteItem, FavoritesStore } from '@/src/lib/types/favorites'
 
 export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
   favorites: [],
@@ -22,9 +11,9 @@ export const useFavoritesStore = create<FavoritesStore>((set, get) => ({
   fetchFavorites: async () => {
     set({ isLoading: true, error: null })
     try {
-      const response = await axios.get(`${getBaseUrl()}/api/favorites`)
+      const response = await axios.get<FavoriteItem[]>(`${getBaseUrl()}/api/favorites`)
       // 转换数据库格式到前端格式
-      const favorites = response.data.map((fav: any) => ({
+      const favorites = response.data.map((fav) => ({
         title: fav.title,
         url: fav.url,
         icon: fav.icon || undefined,

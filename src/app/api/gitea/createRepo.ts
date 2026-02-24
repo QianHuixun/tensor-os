@@ -1,12 +1,6 @@
 import { api } from "@/src/lib/request/axios"
+import type { CreateRepositoryParams } from "@/src/lib/types/gitea"
 
-export interface CreateRepoParams {
-    name: string
-    description?: string
-    private?: boolean
-    auto_init?: boolean
-}
-
-export const createRepo = (data: CreateRepoParams) => {
+export const createRepo = (data: CreateRepositoryParams) => {
     return api.post("/user/repos", data)
 }

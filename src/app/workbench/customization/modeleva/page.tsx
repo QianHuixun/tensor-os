@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Plus, Search, RefreshCw, MoreVertical, ChevronUp, ChevronDown } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
+import { ProgressBar } from "@/src/components/ui/progress-bar"
 import { EvaluationTask } from "@/src/lib/types"
 
 export default function ModelEvaluationPage() {
@@ -40,15 +41,15 @@ export default function ModelEvaluationPage() {
     const getStatusColor = (status: string) => {
         switch (status) {
             case "已完成":
-                return "bg-green-500"
+                return "bg-chart-2"
             case "运行中":
-                return "bg-blue-500"
+                return "bg-primary"
             case "失败":
-                return "bg-red-500"
+                return "bg-destructive"
             case "待运行":
-                return "bg-yellow-500"
+                return "bg-chart-4"
             default:
-                return "bg-gray-500"
+                return "bg-muted-foreground"
         }
     }
 
@@ -94,7 +95,7 @@ export default function ModelEvaluationPage() {
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     {/* 创建评测任务按钮 */}
-                    <Button className="bg-blue-600 hover:bg-blue-700">
+                    <Button className="bg-primary hover:bg-primary/90">
                         <Plus className="h-4 w-4 mr-2" />
                         创建评测任务
                     </Button>
@@ -105,7 +106,7 @@ export default function ModelEvaluationPage() {
                 <div className="flex items-center gap-2">
                     {/* 搜索输入框 */}
                     <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
                         <Input
                             placeholder="请输入"
                             className="pl-9 w-64"
@@ -126,38 +127,38 @@ export default function ModelEvaluationPage() {
             <div className="border rounded-lg bg-white overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full">
-                        <thead className="bg-gray-50 border-b">
+                        <thead className="bg-muted/30 border-b">
                             <tr>
                                 <th className="px-4 py-3 text-left">
                                     <input
                                         type="checkbox"
                                         checked={selectedTasks.size === sortedTasks.length && sortedTasks.length > 0}
                                         onChange={(e) => handleSelectAll(e.target.checked)}
-                                        className="rounded border-gray-300"
+                                        className="rounded border-border"
                                     />
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     任务名称/ID
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     描述
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     状态 <ChevronDown className="inline h-3 w-3 ml-1" />
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     模型服务
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     推理方式
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     评测进度
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     <button
                                         onClick={() => handleSort("createTime")}
-                                        className="flex items-center gap-1 hover:text-gray-900"
+                                        className="flex items-center gap-1 hover:text-foreground"
                                     >
                                         创建时间
                                         {sortBy === "createTime" ? (
@@ -167,11 +168,11 @@ export default function ModelEvaluationPage() {
                                                 <ChevronDown className="h-3 w-3" />
                                             )
                                         ) : (
-                                            <ChevronUp className="h-3 w-3 text-gray-300" />
+                                            <ChevronUp className="h-3 w-3 text-muted-foreground/60" />
                                         )}
                                     </button>
                                 </th>
-                                <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                                <th className="px-4 py-3 text-left text-sm font-medium text-foreground/80">
                                     操作
                                 </th>
                             </tr>
@@ -182,32 +183,32 @@ export default function ModelEvaluationPage() {
                                     <td colSpan={9} className="px-4 py-20 text-center">
                                         <div className="flex flex-col items-center justify-center">
                                             <div className="text-4xl mb-4">📄</div>
-                                            <p className="text-gray-500">暂无数据</p>
+                                            <p className="text-muted-foreground">暂无数据</p>
                                         </div>
                                     </td>
                                 </tr>
                             ) : (
                                 sortedTasks.map((task) => (
-                                    <tr key={task.id} className="hover:bg-gray-50">
+                                    <tr key={task.id} className="hover:bg-muted/30">
                                         <td className="px-4 py-3">
                                             <input
                                                 type="checkbox"
                                                 checked={selectedTasks.has(task.id)}
                                                 onChange={(e) => handleSelectTask(task.id, e.target.checked)}
-                                                className="rounded border-gray-300"
+                                                className="rounded border-border"
                                             />
                                         </td>
                                         <td className="px-4 py-3">
                                             <div>
-                                                <div className="text-sm font-medium text-gray-900">
+                                                <div className="text-sm font-medium text-foreground">
                                                     {task.name}
                                                 </div>
-                                                <div className="text-xs text-gray-500 mt-1">
+                                                <div className="text-xs text-muted-foreground mt-1">
                                                     {task.id}
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-700">
+                                        <td className="px-4 py-3 text-sm text-foreground/80">
                                             {task.description}
                                         </td>
                                         <td className="px-4 py-3">
@@ -217,31 +218,30 @@ export default function ModelEvaluationPage() {
                                                         task.status
                                                     )}`}
                                                 />
-                                                <span className="text-sm text-gray-700">
+                                                <span className="text-sm text-foreground/80">
                                                     {task.status}
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-700">
+                                        <td className="px-4 py-3 text-sm text-foreground/80">
                                             {task.modelService}
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-700">
+                                        <td className="px-4 py-3 text-sm text-foreground/80">
                                             {task.inferenceMethod}
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-2">
-                                                <div className="w-24 bg-gray-200 rounded-full h-2">
-                                                    <div
-                                                        className="bg-blue-600 h-2 rounded-full"
-                                                        style={{ width: `${task.progress}%` }}
-                                                    ></div>
-                                                </div>
-                                                <span className="text-sm text-gray-700">
+                                                <ProgressBar
+                                                    value={task.progress}
+                                                    className="h-2 w-24"
+                                                    aria-label={`${task.name} 进度`}
+                                                />
+                                                <span className="text-sm text-foreground/80">
                                                     {task.progress}%
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-700">
+                                        <td className="px-4 py-3 text-sm text-foreground/80">
                                             {task.createTime}
                                         </td>
                                         <td className="px-4 py-3">

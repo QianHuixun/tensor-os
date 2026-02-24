@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
@@ -11,32 +11,47 @@ import { formatDateTime } from "@/src/lib/utils/formatdatetime"
 import type { Dataset, DatasetVersion } from "@/src/lib/types"
 import type { Repository } from "@/src/lib/types/gitea"
 import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
+import { useDatasetStore } from "@/src/lib/stores/dataset-store"
+import { useDatasetVersionStore } from "@/src/lib/stores/dataset-version-store"
+import { useCreateDatasetFormStore } from "@/src/lib/stores/create-dataset-form-store"
 import { BasicInfoCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/BasicInfoCard"
 import { DataFormatCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/DataFormatCard"
 import { UploadCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/UploadCard"
 import { UploadProgressDialog } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/UploadProgressDialog"
 import {
-  type DataFormat,
-  type DataUsage,
-  type TextGenerationType,
-  type VectorizationType,
-  type VisualUnderstandingType,
   generateDatasetId,
   getDataFormatDisplay,
   getFolders,
 } from "@/src/app/workbench/datamanagement/dataset/create-dataset/utils"
 
 export default function CreateDatasetPage() {
-  const [version, setVersion] = useState("V1")
-  const [uploadType, setUploadType] = useState<"local" | "link" | null>(null)
-  const [publicLink, setPublicLink] = useState("")
-  const [isUploading, setIsUploading] = useState(false)
-  const [showProgressDialog, setShowProgressDialog] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [currentFile, setCurrentFile] = useState("")
-  const [uploadedCount, setUploadedCount] = useState(0)
-
   const router = useRouter()
+  const addDataset = useDatasetStore((s) => s.addDataset)
+  const addVersion = useDatasetVersionStore((s) => s.addVersion)
+
+  const {
+    datasetName,
+    description,
+    dataUsage,
+    dataFormat,
+    textGenerationType,
+    visualUnderstandingType,
+    vectorizationType,
+    version,
+    uploadType,
+    publicLink,
+    isUploading, setIsUploading,
+    setShowProgressDialog,
+    setUploadProgress,
+    setCurrentFile,
+    setUploadedCount,
+    reset,
+  } = useCreateDatasetFormStore()
+
+  useEffect(() => {
+    reset()
+  }, [reset])
+
   const {
     isDragging,
     fileInputRef,
@@ -48,27 +63,6 @@ export default function CreateDatasetPage() {
     handleClick,
     handleFolderInputChange,
   } = useDrag()
-
-  const [datasetName, setDatasetName] = useState("")
-  const [description, setDescription] = useState("")
-  const maxDescriptionLength = 300
-
-  const [dataUsage, setDataUsage] = useState<DataUsage>("fineTuning")
-  const [dataFormat, setDataFormat] = useState<DataFormat>("textGeneration")
-  const [textGenerationType, setTextGenerationType] = useState<TextGenerationType>("sft")
-  const [visualUnderstandingType, setVisualUnderstandingType] = useState<VisualUnderstandingType>("sft")
-  const [vectorizationType, setVectorizationType] = useState<VectorizationType>("sft")
-
-  const handleDataFormatChange = (format: DataFormat) => {
-    setDataFormat(format)
-    if (format === "textGeneration") {
-      setTextGenerationType("sft")
-    } else if (format === "visualUnderstanding") {
-      setVisualUnderstandingType("sft")
-    } else if (format === "vectorization") {
-      setVectorizationType("sft")
-    }
-  }
 
   type GiteaService = typeof import("@/src/services/gitea").giteaService
 
@@ -126,7 +120,7 @@ export default function CreateDatasetPage() {
         branches[0]
 
       if (mainBranch?.commit?.id) {
-        console.log("✓ 获取 commit hash 成功:", mainBranch.commit.id)
+        console.log("获取 commit hash 成功:", mainBranch.commit.id)
         return mainBranch.commit.id
       }
     } catch (error) {
@@ -138,8 +132,9 @@ export default function CreateDatasetPage() {
 
   const completeDatasetCreation = async (newDataset: Dataset, newVersion: DatasetVersion) => {
     await saveDatasetMetadata(newDataset, newVersion)
+    addDataset(newDataset)
+    addVersion(newVersion)
     setShowProgressDialog(false)
-    window.dispatchEvent(new Event("datasetsUpdated"))
     router.push("/workbench/datamanagement/dataset")
   }
 
@@ -403,16 +398,10 @@ export default function CreateDatasetPage() {
     router.back()
   }
 
-  const handleDescriptionChange = (value: string) => {
-    if (value.length <= maxDescriptionLength) {
-      setDescription(value)
-    }
-  }
-
   const folders = getFolders(selectedFiles)
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-muted/30">
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={handleBack} className="h-9 w-9">
@@ -422,34 +411,11 @@ export default function CreateDatasetPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <BasicInfoCard
-            datasetName={datasetName}
-            description={description}
-            maxDescriptionLength={maxDescriptionLength}
-            onDatasetNameChange={setDatasetName}
-            onDescriptionChange={handleDescriptionChange}
-          />
+          <BasicInfoCard />
 
-          <DataFormatCard
-            dataUsage={dataUsage}
-            dataFormat={dataFormat}
-            textGenerationType={textGenerationType}
-            visualUnderstandingType={visualUnderstandingType}
-            vectorizationType={vectorizationType}
-            onDataUsageChange={setDataUsage}
-            onDataFormatChange={handleDataFormatChange}
-            onTextGenerationTypeChange={setTextGenerationType}
-            onVisualUnderstandingTypeChange={setVisualUnderstandingType}
-            onVectorizationTypeChange={setVectorizationType}
-          />
+          <DataFormatCard />
 
           <UploadCard
-            version={version}
-            onVersionChange={setVersion}
-            uploadType={uploadType}
-            onUploadTypeChange={setUploadType}
-            publicLink={publicLink}
-            onPublicLinkChange={setPublicLink}
             isDragging={isDragging}
             fileInputRef={fileInputRef}
             selectedFiles={selectedFiles}
@@ -466,19 +432,13 @@ export default function CreateDatasetPage() {
             <Button type="button" variant="outline" onClick={handleBack}>
               取消
             </Button>
-            <Button type="submit" className="bg-blue-600 hover:bg-blue-700" disabled={isUploading}>
+            <Button type="submit" className="bg-primary hover:bg-primary/90" disabled={isUploading}>
               {isUploading ? "上传中..." : "创建数据集"}
             </Button>
           </div>
         </form>
 
-        <UploadProgressDialog
-          open={showProgressDialog}
-          uploadProgress={uploadProgress}
-          uploadedCount={uploadedCount}
-          totalFiles={selectedFiles.length}
-          currentFile={currentFile}
-        />
+        <UploadProgressDialog totalFiles={selectedFiles.length} />
       </div>
     </div>
   )

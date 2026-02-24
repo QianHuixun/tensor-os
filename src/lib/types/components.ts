@@ -1,5 +1,6 @@
 import type { FavoriteItem } from "./favorites"
-import type { DataUsage, DataFormat, TextGenerationType, VisualUnderstandingType, VectorizationType } from "./dataset"
+import type { ChangeEvent, DragEvent, RefObject } from "react"
+import type { FolderInfo } from "./dataset"
 
 /**
  * 组件 Props 类型定义
@@ -10,34 +11,14 @@ export interface FavoriteButtonProps {
 }
 
 export interface UploadCardProps {
-  onUpload: (files: File[]) => void
-  accept?: string
-  multiple?: boolean
-}
-
-export interface UploadProgressDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  progress: number
-  fileName?: string
-}
-
-export interface DataFormatCardProps {
-  dataUsage: DataUsage
-  dataFormat: DataFormat
-  textGenerationType: TextGenerationType
-  visualUnderstandingType: VisualUnderstandingType
-  vectorizationType: VectorizationType
-  onDataUsageChange: (usage: DataUsage) => void
-  onDataFormatChange: (format: DataFormat) => void
-  onTextGenerationTypeChange: (type: TextGenerationType) => void
-  onVisualUnderstandingTypeChange: (type: VisualUnderstandingType) => void
-  onVectorizationTypeChange: (type: VectorizationType) => void
-}
-
-export interface BasicInfoCardProps {
-  name: string
-  description: string
-  onNameChange: (name: string) => void
-  onDescriptionChange: (description: string) => void
+  isDragging: boolean
+  fileInputRef: RefObject<HTMLInputElement | null>
+  selectedFiles: File[]
+  folders: FolderInfo[]
+  onClickUploadArea: () => void
+  onDragEnter: (event: DragEvent) => void
+  onDragOver: (event: DragEvent) => void
+  onDragLeave: (event: DragEvent) => void
+  onDrop: (event: DragEvent) => void
+  onFolderInputChange: (event: ChangeEvent<HTMLInputElement>) => void
 }
