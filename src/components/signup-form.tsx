@@ -60,7 +60,7 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       }
 
       // 注册成功，自动登录并重定向
-      router.push("/workbench/concept")
+      router.push("/workbench/customization/finetuning")
       router.refresh()
     } catch (err: unknown) {
       console.error("Registration error:", err)
