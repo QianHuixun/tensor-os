@@ -109,6 +109,26 @@ const data: { navMain: NavGroup[] } = {
   ],
 }
 
+const STORAGE_KEY = "sidebar-groups-open"
+
+function getInitialOpenState(titles: string[]): Record<string, boolean> {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      const parsed = JSON.parse(stored) as Record<string, boolean>
+      // 确保所有分组都有初始值（新增分组默认展开）
+      const result: Record<string, boolean> = {}
+      for (const title of titles) {
+        result[title] = parsed[title] !== undefined ? parsed[title] : true
+      }
+      return result
+    }
+  } catch {
+    // ignore
+  }
+  return Object.fromEntries(titles.map((t) => [t, true]))
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { favorites, fetchFavorites } = useFavoritesStore()
 
@@ -127,13 +147,31 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     Database,
   }
 
+  const groupTitles = data.navMain.map((g) => g.title)
+
+  const [openState, setOpenState] = React.useState<Record<string, boolean>>(
+    () => getInitialOpenState(groupTitles)
+  )
+
+  const handleOpenChange = (title: string, open: boolean) => {
+    setOpenState((prev) => {
+      const next = { ...prev, [title]: open }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
+
   // 构建导航数据，动态更新"我的收藏"
   const navMain = React.useMemo(() => {
     return data.navMain.map((item): NavGroup => {
       if (item.title === "我的收藏") {
         return {
           ...item,
-          items: favorites.length > 0 
+          items: favorites.length > 0
             ? favorites.map((fav): NavItem => ({
                 title: fav.title,
                 url: fav.url,
@@ -163,7 +201,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <Collapsible
             key={item.title}
             title={item.title}
-            defaultOpen
+            open={openState[item.title] ?? true}
+            onOpenChange={(open) => handleOpenChange(item.title, open)}
             className="group/collapsible"
           >
             <SidebarGroup>
