@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local tool state / secrets
+.gemini/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
