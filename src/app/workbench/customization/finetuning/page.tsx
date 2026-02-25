@@ -1,7 +1,20 @@
 "use client"
 
 import { useState } from "react"
-import { Plus, Search, RefreshCw, MoreVertical, ChevronUp, ChevronDown, Lightbulb, Settings, CheckCircle2, FileText, Zap } from "lucide-react"
+import Link from "next/link"
+import {
+    Plus,
+    Search,
+    RefreshCw,
+    MoreVertical,
+    ChevronUp,
+    ChevronDown,
+    Lightbulb,
+    Settings,
+    CheckCircle2,
+    FileText,
+    Zap,
+} from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card"
@@ -166,10 +179,12 @@ export default function FineTuningPage() {
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     {/* 创建精调任务按钮 */}
-                    <Button className="bg-primary hover:bg-primary/90">
-                        <Plus className="h-4 w-4 mr-2" />
-                        创建调优任务
-                    </Button>
+                    <Link href="/workbench/customization/finetuning/create-tunwork">
+                        <Button className="bg-primary hover:bg-primary/90">
+                            <Plus className="h-4 w-4 mr-2" />
+                            创建调优任务
+                        </Button>
+                    </Link>
                     {/* 批量管理按钮 */}
                     <Button variant="outline">
                         批量管理

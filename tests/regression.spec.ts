@@ -387,3 +387,29 @@ test("数据集模块基础功能可用", async ({ page }) => {
   await page.getByRole("menuitem", { name: "删除" }).click();
   await expect(page.getByText("暂无数据")).toBeVisible();
 });
+
+test("模型调优模块 — 创建调优任务按钮可跳转到创建页", async ({ page }) => {
+  await page.goto("/workbench/customization/finetuning");
+
+  await expect(page.getByRole("heading", { name: "模型调优" })).toBeVisible();
+
+  await page.getByRole("button", { name: "创建调优任务" }).click();
+
+  await expect(page).toHaveURL(/\/workbench\/customization\/finetuning\/create-tunwork/);
+  await expect(page.getByRole("heading", { name: "创建调优任务" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "创建任务" })).toBeVisible();
+
+  // 基本信息 - 任务名称长度统计
+  const taskNameInput = page.getByPlaceholder("请输入任务名称");
+  await expect(taskNameInput).toBeVisible();
+  await taskNameInput.fill("测试任务");
+  await expect(page.getByText("4 / 50")).toBeVisible();
+
+  // 训练方式 - SFT 微调训练卡片点击后状态文案变化
+  const sftCard = page.getByRole("button", { name: /SFT 微调训练/ });
+  await expect(page.getByText("已选择 SFT 微调训练")).toBeVisible();
+  await sftCard.click();
+  await expect(page.getByText("点击选择")).toBeVisible();
+  await sftCard.click();
+  await expect(page.getByText("已选择 SFT 微调训练")).toBeVisible();
+});
