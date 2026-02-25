@@ -33,7 +33,6 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
->>>>>>> 7119de170446a33f7ade5ed95cd017388e91998f
 
 # vercel
 .vercel
@@ -49,3 +48,4 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+/.next-playwright/
