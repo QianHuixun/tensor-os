@@ -44,11 +44,33 @@ export async function createOrUpdateFile(
   }
 }> {
   if (USE_PROXY) {
-    return proxyRequest("PUT", `/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
+    type FileResponse = {
+      content: {
+        name: string
+        path: string
+        sha: string
+        size: number
+        url: string
+        html_url: string
+        git_url: string
+        download_url: string
+        type: string
+      }
+      commit: {
+        sha: string
+        url: string
+      }
+    }
+    const data = await proxyRequest<FileResponse>("PUT", `/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
       message,
       content: btoa(unescape(encodeURIComponent(content))),
       branch: branch || "main",
     })
+    
+    if (!data) {
+        throw new Error("Failed to create or update file")
+    }
+    return data
   }
 
   const response = await api.put(`/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
@@ -106,11 +128,33 @@ export async function uploadFileWithLFS(
   })
 
   if (USE_PROXY) {
-    return proxyRequest("PUT", `/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
+    type FileResponse = {
+      content: {
+        name: string
+        path: string
+        sha: string
+        size: number
+        url: string
+        html_url: string
+        git_url: string
+        download_url: string
+        type: string
+      }
+      commit: {
+        sha: string
+        url: string
+      }
+    }
+    const data = await proxyRequest<FileResponse>("PUT", `/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
       message,
       content: base64Content,
       branch: branch || "main",
     })
+
+    if (!data) {
+        throw new Error("Failed to upload file")
+    }
+    return data
   }
 
   const response = await api.put(`/api/v1/repos/${owner}/${repo}/contents/${filepath}`, {
@@ -259,7 +303,7 @@ export async function getRepositoryFiles(
             fileName: contents.name,
             filePath: contents.path,
             fileSize: contents.size || 0,
-            fileUrl: contents.html_url || contents.download_url || "",
+            fileUrl: contents.download_url || contents.html_url || "",
             fileKey: contents.path,
           })
         }
@@ -278,7 +322,7 @@ export async function getRepositoryFiles(
               fileName: item.name,
               filePath: item.path,
               fileSize: item.size || 0,
-              fileUrl: item.html_url || item.download_url || "",
+              fileUrl: item.download_url || item.html_url || "",
               fileKey: item.path,
             })
           } else if (isRepoContentDir(item)) {
@@ -304,7 +348,7 @@ export async function getRepositoryFiles(
                       fileName: item.name,
                       filePath: item.path,
                       fileSize: item.size || 0,
-                      fileUrl: item.html_url || item.download_url || "",
+                      fileUrl: item.download_url || item.html_url || "",
                       fileKey: item.path,
                     })
                   } else if (isRepoContentDir(item)) {

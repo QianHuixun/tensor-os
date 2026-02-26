@@ -9,7 +9,7 @@ import { downloadFileFromUrl, isGitRepositoryUrl, uploadFileWithLFS } from "@/sr
  */
 export async function createRepository(params: CreateRepositoryParams): Promise<Repository> {
   if (USE_PROXY) {
-    return proxyRequest("POST", "/api/v1/user/repos", {
+    const data = await proxyRequest<Repository>("POST", "/api/v1/user/repos", {
       name: params.name,
       description: params.description || "",
       private: params.private ?? false,
@@ -23,6 +23,10 @@ export async function createRepository(params: CreateRepositoryParams): Promise<
       has_projects: params.has_projects ?? true,
       has_releases: params.has_releases ?? true,
     })
+    if (!data) {
+        throw new Error("Failed to create repository")
+    }
+    return data
   }
 
   requireGiteaEndpoint()
@@ -123,7 +127,7 @@ export async function migrateRepository(params: {
   requireToken()
 
   if (USE_PROXY) {
-    return proxyRequest("POST", "/api/v1/repos/migrate", {
+    const data = await proxyRequest<Repository>("POST", "/api/v1/repos/migrate", {
       clone_addr: params.clone_addr,
       repo_name: params.repo_name,
       description: params.description || "",
@@ -143,6 +147,10 @@ export async function migrateRepository(params: {
       service: params.service,
       uid: params.uid,
     })
+    if (!data) {
+        throw new Error("Failed to migrate repository")
+    }
+    return data
   }
 
   const response = await api.post<Repository>("/api/v1/repos/migrate", {

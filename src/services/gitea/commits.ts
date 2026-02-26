@@ -20,7 +20,23 @@ export async function getBranches(owner: string, repo: string): Promise<Array<{
   protected: boolean
 }>> {
   if (USE_PROXY) {
-    return proxyRequest("GET", `/api/v1/repos/${owner}/${repo}/branches`)
+    type BranchResponse = {
+      name: string
+      commit: {
+        id: string
+        message: string
+        url: string
+        author: {
+          name: string
+          email: string
+          username: string
+        }
+        timestamp: string
+      }
+      protected: boolean
+    }
+    const data = await proxyRequest<BranchResponse[]>("GET", `/api/v1/repos/${owner}/${repo}/branches`)
+    return data || []
   }
 
   const response = await api.get(`/api/v1/repos/${owner}/${repo}/branches`)

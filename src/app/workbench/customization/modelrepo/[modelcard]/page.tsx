@@ -2,11 +2,13 @@
 
 import { useParams } from "next/navigation"
 import { useState } from "react"
+import { apiClient } from "@/src/lib/request/api"
 import SimpleCard from "@/src/components/simple-card"
 import {
   File,
   FileText,
   Info,
+  Download,
   Loader2,
   ChevronDown as ChevronDownIcon,
   GitBranch,
@@ -83,6 +85,19 @@ export default function ModelCardPage() {
     handleBranchChange,
     handleOpenCommitsDialog,
   } = useModelCard(modelId)
+
+  async function handleDownload(fileUrl: string, fileName: string) {
+    const { data } = await apiClient.get<Blob>("/api/model-repo/download", {
+      params: { url: fileUrl, name: fileName },
+      responseType: "blob",
+    })
+    const url = URL.createObjectURL(data)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = fileName
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <div className="flex flex-col">
@@ -198,10 +213,16 @@ export default function ModelCardPage() {
                           <div className="text-xs text-muted-foreground mt-1">{formatFileSize(file.fileSize)}</div>
                         </div>
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenDetail(file)} className="ml-4">
-                        <Info className="h-4 w-4 mr-1" />
-                        详情
-                      </Button>
+                      <div className="flex items-center gap-1 ml-4">
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenDetail(file)}>
+                          <Info className="h-4 w-4 mr-1" />
+                          详情
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDownload(file.fileUrl, file.fileName)}>
+                            <Download className="h-4 w-4 mr-1" />
+                            下载
+                          </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
