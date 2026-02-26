@@ -25,7 +25,11 @@ export default function WorkbenchLayout({ children }: { children: React.ReactNod
                 <div className="pt-16">
                     <SidebarProvider>
                         <AppSidebar />
-                        <SidebarInset>
+                        <SidebarInset className="relative">
+                            <SidebarTrigger className="absolute -left-[1px] top-1/2 -translate-y-1/2 z-50 bg-sidebar border border-l-0 shadow-md rounded-r-full hidden md:flex h-16 w-5 items-center justify-center p-0 cursor-pointer hover:bg-sidebar-accent transition-colors [&>svg]:w-4 [&>svg]:h-4" />
+                            <div className="flex h-12 shrink-0 items-center px-4 md:hidden border-b border-sidebar-border/50">
+                                <SidebarTrigger className="-ml-1" />
+                            </div>
                             <div className="flex flex-1 flex-col gap-4 p-4">
                                 {children}
                             </div>

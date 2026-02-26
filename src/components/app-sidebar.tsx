@@ -129,6 +129,16 @@ function getInitialOpenState(titles: string[]): Record<string, boolean> {
   return Object.fromEntries(titles.map((t) => [t, true]))
 }
 
+// 图标名称到组件的映射
+const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  FileText,
+  LayoutDashboard,
+  Sliders,
+  Box,
+  FlaskConical,
+  Database,
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { favorites, fetchFavorites } = useFavoritesStore()
 
@@ -136,16 +146,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   React.useEffect(() => {
     fetchFavorites()
   }, [fetchFavorites])
-
-  // 图标名称到组件的映射
-  const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-    FileText,
-    LayoutDashboard,
-    Sliders,
-    Box,
-    FlaskConical,
-    Database,
-  }
 
   const groupTitles = data.navMain.map((g) => g.title)
 
@@ -208,7 +208,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarGroup>
               <SidebarGroupLabel
                 asChild
-                className="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-lg font-semibold"
+                className="group/label text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-base font-normal"
               >
                 <CollapsibleTrigger>
                   {item.title}{" "}
@@ -225,7 +225,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         return (
                           <SidebarMenuItem key={navItem.title || "empty"}>
                             <SidebarMenuButton asChild disabled>
-                              <span className="flex items-center gap-2 text-base text-muted-foreground">
+                              <span className="flex items-center gap-2 text-xl text-muted-foreground">
                                 {navItem.title}
                               </span>
                             </SidebarMenuButton>
@@ -252,7 +252,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                             isActive={navItem.isActive}
                             className="group/item"
                           >
-                            <a href={navItem.url} className="flex items-center gap-2 text-base w-full">
+                            <a href={navItem.url} className="flex items-center gap-2 text-xl font-bold w-full">
                               {Icon && <Icon className="h-5 w-5" />}
                               <span className="flex-1">{navItem.title}</span>
                               <FavoriteButton item={favoriteItem} />
