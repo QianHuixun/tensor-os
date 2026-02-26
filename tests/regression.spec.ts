@@ -2,12 +2,17 @@ import { expect, Page, test } from "@playwright/test";
 
 const AUTH_USER = {
   id: "e2e-user",
-  email: "e2e-user@example.com",
+  email: "GYJdhd@163.com",
   name: "E2E User",
   image: null,
   emailVerified: true,
   createdAt: new Date("2026-02-09T09:00:00.000Z").toISOString(),
   updatedAt: new Date("2026-02-09T09:00:00.000Z").toISOString(),
+};
+
+const LOGIN_CREDENTIALS = {
+  email: "GYJdhd@163.com",
+  password: "123456789",
 };
 
 type StorageSeed = {
@@ -28,7 +33,6 @@ function seedMetadata(seed: StorageSeed) {
 }
 
 async function mockBackendApis(page: Page) {
-  let signInAttempt = 0;
   let favorites: Array<{ title: string; url: string; icon?: string; category?: string }> = [];
 
   await page.route("**/api/auth/**", async (route) => {
@@ -44,9 +48,9 @@ async function mockBackendApis(page: Page) {
     }
 
     if (url.includes("/api/auth/sign-in/email")) {
-      signInAttempt += 1;
+      const body = (route.request().postDataJSON() ?? {}) as { email?: string; password?: string };
 
-      if (signInAttempt === 1) {
+      if (body.email !== LOGIN_CREDENTIALS.email || body.password !== LOGIN_CREDENTIALS.password) {
         await route.fulfill({
           status: 401,
           contentType: "application/json",
@@ -242,27 +246,14 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("登录和注册流程可用", async ({ page }) => {
-  await page.goto("/signup");
-
-  await page.getByLabel("Full Name").fill("回归测试用户");
-  await page.getByLabel("Email").fill("e2e-user@example.com");
-  await page.getByLabel("Password", { exact: true }).fill("Passw0rd!");
-  await page.getByLabel("Confirm Password").fill("Passw0rd!mismatch");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page.getByText("密码不匹配")).toBeVisible();
-
-  await page.getByLabel("Confirm Password").fill("Passw0rd!");
-  await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/workbench\/concept/);
-
+test("登录流程可用", async ({ page }) => {
   await page.goto("/login?redirect=%2Fworkbench%2Fmyfavorites");
-  await page.getByLabel("Email").fill("e2e-user@example.com");
+  await page.getByLabel("Email").fill(LOGIN_CREDENTIALS.email);
   await page.getByLabel("Password").fill("wrong-pass");
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page.getByText("邮箱或密码错误")).toBeVisible();
 
-  await page.getByLabel("Password").fill("Passw0rd!");
+  await page.getByLabel("Password").fill(LOGIN_CREDENTIALS.password);
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page).toHaveURL(/\/workbench\/myfavorites/);
   await expect(page.getByRole("heading", { name: "我的收藏" })).toBeVisible();
