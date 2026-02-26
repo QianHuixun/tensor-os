@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { LogOut, User } from "lucide-react"
+import { LogOut } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu"
-import { Avatar, AvatarImage } from "@/src/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/src/components/ui/avatar"
 import { authClient } from "@/src/app/api/auth/[...all]/auth-client"
 
 export function UserMenu() {
@@ -50,6 +50,7 @@ export function UserMenu() {
         <button className="flex items-center outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring rounded-full">
           <Avatar className="cursor-pointer hover:opacity-80 transition-opacity">
             <AvatarImage src="/globe.svg" alt="用户" />
+            <AvatarFallback>用</AvatarFallback>
           </Avatar>
         </button>
       </DropdownMenuTrigger>
