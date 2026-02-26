@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { Suspense, useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, X, Cloud, AlertCircle } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
@@ -30,7 +30,7 @@ import { useDatasetVersionStore } from "@/src/lib/stores/dataset-version-store"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { formatDateTime } from "@/src/lib/utils/formatdatetime"
 
-export default function CreateNewVersionPage() {
+function CreateNewVersionContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const datasetId = searchParams.get("datasetId")
@@ -761,5 +761,13 @@ export default function CreateNewVersionPage() {
                 </form>
             </div>
         </div>
+    )
+}
+
+export default function CreateNewVersionPage() {
+    return (
+        <Suspense fallback={<div className="min-h-screen bg-muted/30 flex items-center justify-center text-muted-foreground">加载中...</div>}>
+            <CreateNewVersionContent />
+        </Suspense>
     )
 }

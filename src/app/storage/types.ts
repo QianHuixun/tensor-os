@@ -7,9 +7,6 @@ export type {
   UploadFileParams,
   UploadFileResult,
   StorageProvider,
-  StorageError,
-  ConfigurationError,
-  UploadError,
 } from "@/src/lib/types/storage"
 
 export {

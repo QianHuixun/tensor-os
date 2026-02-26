@@ -1,9 +1,10 @@
 import type { Components } from "react-markdown"
 
 export const markdownComponents: Components = {
-  code: ({ inline, className, children, ...props }) => {
+  code: ({ className, children, ...props }) => {
     const match = /language-(\w+)/.exec(className || "")
-    return !inline && match ? (
+    const isInline = !match
+    return !isInline && match ? (
       <pre className="bg-foreground text-background p-4 rounded-lg overflow-x-auto my-4">
         <code className={["bg-transparent", className].filter(Boolean).join(" ")} {...props}>
           {children}

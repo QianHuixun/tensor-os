@@ -147,7 +147,7 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
   }
-  
+
   /* 调整侧边栏位置，从导航栏下方开始 */
   [data-slot="sidebar-container"] {
     top: 4rem !important; 
