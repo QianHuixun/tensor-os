@@ -11,6 +11,7 @@
 - 深入思考，保持高质量前端实现。
 - React 组件保持单一职责，优先复用 `components` 目录已有能力。
 - 保持简洁专业，避免重复造轮子，抽象重复逻辑。
+- 代码设计需符合低耦合、高内聚原则。
 - 函数长度尽量不超过 150 行。
 - 单文件不超过 800 行。
 
@@ -30,8 +31,14 @@
 ## 状态与数据持久化
 
 - 状态管理统一使用 Zustand。
+- Store 统一存放在 `src/lib/stores`。
 - Metadata 不允许存储在 localStorage，必须持久化到数据库。
 
 ## 类型规范
 
 - 所有 TypeScript 接口统一放在 `src/lib/types`。
+
+## 目录规范
+
+- 工具类函数统一放在 `@src/lib/utils`（项目目录为 `src/lib/utils`）。
+- Hook 统一放在 `src/app/hooks`。
