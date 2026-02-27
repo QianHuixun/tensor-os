@@ -1,7 +1,8 @@
 "use client"
 
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { LogOut } from "lucide-react"
+import { ImagePlus, LogOut } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,9 +13,31 @@ import {
 } from "@/src/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/src/components/ui/avatar"
 import { authClient } from "@/src/app/api/auth/[...all]/auth-client"
+import { AvatarSettingsDialog } from "@/src/components/avatar-settings-dialog"
+import { useUserAvatarStore } from "@/src/lib/stores/user-avatar-store"
 
 export function UserMenu() {
   const router = useRouter()
+  const [isAvatarDialogOpen, setIsAvatarDialogOpen] = useState(false)
+  const { data: sessionData } = authClient.useSession()
+  const {
+    imageUrl,
+    isUploading,
+    error,
+    fetchAvatar,
+    uploadAvatar,
+    removeAvatar,
+    clearError,
+  } = useUserAvatarStore()
+
+  useEffect(() => {
+    void fetchAvatar()
+  }, [fetchAvatar])
+
+  const avatarFallbackText = useMemo(() => {
+    const source = sessionData?.user?.name || sessionData?.user?.email || "用户"
+    return source.trim().charAt(0).toUpperCase()
+  }, [sessionData?.user?.email, sessionData?.user?.name])
 
   const handleSignOut = async () => {
     try {
@@ -44,33 +67,69 @@ export function UserMenu() {
     }
   }
 
+  const handleDialogOpen = async () => {
+    clearError()
+    await fetchAvatar()
+    setIsAvatarDialogOpen(true)
+  }
+
+  const handleAvatarUpload = async (file: File) => {
+    await uploadAvatar(file)
+  }
+
+  const handleAvatarReset = async () => {
+    await removeAvatar()
+  }
+
+  const handleMenuOpenChange = (open: boolean) => {
+    if (open) {
+      void fetchAvatar()
+    }
+  }
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="flex items-center outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring rounded-full">
-          <Avatar className="cursor-pointer hover:opacity-80 transition-opacity">
-            <AvatarImage src="/globe.svg" alt="用户" />
-            <AvatarFallback>用</AvatarFallback>
-          </Avatar>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>我的账户</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {/* <DropdownMenuItem>
-          <User className="mr-2 h-4 w-4" />
-          <span>个人资料</span>
-        </DropdownMenuItem> */}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={handleSignOut}
-          variant="destructive"
-          className="cursor-pointer"
-        >
-          <LogOut className="mr-2 h-4 w-4" />
-          <span>退出登录</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu onOpenChange={handleMenuOpenChange}>
+        <DropdownMenuTrigger asChild>
+          <button
+            aria-label="用户菜单"
+            className="flex items-center outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring rounded-full"
+          >
+            <Avatar className="cursor-pointer hover:opacity-80 transition-opacity">
+              <AvatarImage data-testid="user-avatar-image" src={imageUrl ?? undefined} alt="用户头像" />
+              <AvatarFallback data-testid="user-avatar-fallback">{avatarFallbackText}</AvatarFallback>
+            </Avatar>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel>我的账户</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => void handleDialogOpen()} className="cursor-pointer">
+            <ImagePlus className="mr-2 h-4 w-4" />
+            <span>设置头像</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={handleSignOut}
+            variant="destructive"
+            className="cursor-pointer"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>退出登录</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AvatarSettingsDialog
+        open={isAvatarDialogOpen}
+        onOpenChange={setIsAvatarDialogOpen}
+        avatarUrl={imageUrl}
+        fallbackText={avatarFallbackText}
+        error={error}
+        isUploading={isUploading}
+        onUpload={handleAvatarUpload}
+        onReset={handleAvatarReset}
+        onClearError={clearError}
+      />
+    </>
   )
 }

@@ -19,6 +19,7 @@ import {
 } from "@/src/components/ui/field"
 import { Input } from "@/src/components/ui/input"
 import { authClient } from "@/src/app/api/auth/[...all]/auth-client"
+import { getAuthErrorMessage } from "@/src/lib/utils/auth-error-message"
 
 export function LoginForm({
   className,
@@ -43,7 +44,7 @@ export function LoginForm({
       })
 
       if (result.error) {
-        setError(result.error.message || "登录失败，请检查您的邮箱和密码")
+        setError(getAuthErrorMessage(result.error, "登录失败，请检查您的邮箱和密码"))
         setIsLoading(false)
         return
       }
@@ -52,8 +53,8 @@ export function LoginForm({
       const redirect = searchParams.get("redirect") || "/workbench/dataprepara/data-labeling"
       router.push(redirect)
       router.refresh()
-    } catch (err) {
-      setError("登录时发生错误，请稍后重试")
+    } catch (err: unknown) {
+      setError(getAuthErrorMessage(err, "登录时发生错误，请稍后重试"))
       setIsLoading(false)
     }
   }
@@ -61,10 +62,10 @@ export function LoginForm({
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
-        <CardHeader>  
-          <CardTitle>Login to your account</CardTitle>
+        <CardHeader>
+          <CardTitle>登录账号</CardTitle>
           <CardDescription>
-            Enter your email below to login to your account
+            请输入邮箱和密码登录您的账号
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -76,11 +77,11 @@ export function LoginForm({
                 </div>
               )}
               <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <FieldLabel htmlFor="email">邮箱</FieldLabel>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -89,12 +90,12 @@ export function LoginForm({
               </Field>
               <Field>
                 <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <FieldLabel htmlFor="password">密码</FieldLabel>
                   <a
                     href="#"
                     className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
                   >
-                    Forgot your password?
+                    忘记密码？
                   </a>
                 </div>
                 <Input
@@ -108,12 +109,12 @@ export function LoginForm({
               </Field>
               <Field>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? "登录中..." : "Login"}
+                  {isLoading ? "登录中..." : "登录"}
                 </Button>
                 <FieldDescription className="text-center">
-                  Don&apos;t have an account?{" "}
+                  还没有账号？{" "}
                   <a href="/signup" className="underline">
-                    Sign up
+                    去注册
                   </a>
                 </FieldDescription>
               </Field>

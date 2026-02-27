@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getBaseUrl } from "@/src/lib/urls/urls";
+import { getRequestErrorMessage } from "@/src/lib/utils/request-error-message";
 
 /**
  * 通用的 API axios 实例
@@ -30,6 +31,11 @@ apiClient.interceptors.response.use(
         return response;
     },
     (error) => {
+        const friendlyMessage = getRequestErrorMessage(error, "请求失败，请稍后重试");
+        if (error && typeof error === "object") {
+            (error as { message?: string }).message = friendlyMessage;
+        }
+
         // 统一错误处理
         if (error.response) {
             // 服务器返回了错误状态码
@@ -38,13 +44,17 @@ apiClient.interceptors.response.use(
                 statusText: error.response.statusText,
                 data: error.response.data,
                 url: error.config?.url,
+                message: friendlyMessage,
             });
         } else if (error.request) {
             // 请求已发出但没有收到响应
-            console.error("API 请求无响应:", error.request);
+            console.error("API 请求无响应:", {
+                request: error.request,
+                message: friendlyMessage,
+            });
         } else {
             // 其他错误
-            console.error("API 请求错误:", error.message);
+            console.error("API 请求错误:", friendlyMessage);
         }
         return Promise.reject(error);
     }

@@ -1,6 +1,5 @@
 import { AppSidebar } from "@/src/components/app-sidebar"
 import Image from "next/image"
-import { SearchForm } from "@/src/components/search-form"
 import { UserMenu } from "@/src/components/user-menu"
 import {
   SidebarInset,
@@ -18,8 +17,7 @@ export default function WorkbenchLayout({ children }: { children: React.ReactNod
                         <Image src="/tensor-os.png" alt="tensor-os" width={40} height={40} className="h-10 w-auto" />
                         <span className="text-2xl font-bold">腾思OS</span>
                       </div>
-                      <SearchForm />
-                      <UserMenu />
+<UserMenu />
                     </div>
                 </nav>
                 <div className="pt-16">

@@ -3,6 +3,7 @@ import { apiClient } from "@/src/lib/request/api"
 import type { Method } from "axios"
 import { getGiteaEndpoint } from "@/src/lib/urls/urls"
 import { getToken } from "@/src/services/auth"
+import { getRequestErrorMessage } from "@/src/lib/utils/request-error-message"
 
 /**
  * 是否使用代理模式（通过 Next.js API 路由）
@@ -63,14 +64,12 @@ export async function proxyRequest<T = unknown>(
     return response.data || ({} as T)
   } catch (error: unknown) {
     const details = getErrorDetails(error)
+    const friendlyMessage = getRequestErrorMessage(error, "请求失败，请稍后重试")
     if (method === "DELETE" && details.status === 204) {
       return
     }
 
-    if (details.data) {
-      throw new Error(details.data.message || details.data.error || `请求失败: ${details.statusText || details.message}`)
-    }
-    throw new Error(details.message)
+    throw new Error(friendlyMessage)
   }
 }
 

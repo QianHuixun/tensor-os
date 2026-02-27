@@ -203,6 +203,94 @@ export class S3Provider implements StorageProvider {
   }
 
   /**
+   * Resolve an object key from a public file URL
+   */
+  public resolveKeyFromUrl(fileUrl: string): string | null {
+    const sanitizedFileUrl = fileUrl.split('?')[0]?.split('#')[0] ?? ''
+    const normalizedFileUrl = sanitizedFileUrl.replace(/\/$/, '')
+    const { publicUrl, endpoint, bucketName } = this.config
+
+    if (publicUrl) {
+      const normalizedPublicUrl = publicUrl.replace(/\/$/, '')
+      const publicPrefix = `${normalizedPublicUrl}/`
+      if (normalizedFileUrl.startsWith(publicPrefix)) {
+        return decodeURIComponent(normalizedFileUrl.slice(publicPrefix.length))
+      }
+    }
+
+    if (endpoint && bucketName) {
+      const normalizedEndpoint = endpoint.replace(/\/$/, '')
+      const endpointPrefix = `${normalizedEndpoint}/${bucketName}/`
+      if (normalizedFileUrl.startsWith(endpointPrefix)) {
+        return decodeURIComponent(normalizedFileUrl.slice(endpointPrefix.length))
+      }
+    }
+
+    return null
+  }
+
+  /**
+   * Check whether an object exists in S3
+   */
+  public async fileExists(key: string): Promise<boolean> {
+    try {
+      const s3 = this.getS3Client()
+      type S3MiniWithObjectExists = s3mini & {
+        objectExists?: (objectKey: string) => Promise<number | boolean | null>
+      }
+
+      const s3WithObjectExists = s3 as S3MiniWithObjectExists
+
+      if (typeof s3WithObjectExists.objectExists === 'function') {
+        const existsResult = await s3WithObjectExists.objectExists(key)
+        if (existsResult === true || existsResult === 200) {
+          return true
+        }
+        if (existsResult === false || existsResult === 404) {
+          return false
+        }
+        // Null usually means conditional HEAD status; treat as exists to avoid accidental DB cleanup.
+        return true
+      }
+
+      return true
+    } catch (error) {
+      console.warn('fileExists, failed to check object existence', error)
+      return true
+    }
+  }
+
+  /**
+   * Get binary file content from S3 using object key
+   */
+  public async getFileArrayBufferByKey(fileKey: string): Promise<ArrayBuffer> {
+    try {
+      const s3 = this.getS3Client()
+      type S3MiniWithGetObjectArrayBuffer = s3mini & {
+        getObjectArrayBuffer?: (key: string) => Promise<ArrayBuffer | null>
+      }
+      const s3WithArrayBuffer = s3 as S3MiniWithGetObjectArrayBuffer
+      if (typeof s3WithArrayBuffer.getObjectArrayBuffer !== 'function') {
+        throw new StorageError('S3 client does not support getObjectArrayBuffer')
+      }
+
+      const content = await s3WithArrayBuffer.getObjectArrayBuffer(fileKey)
+      if (content === null) {
+        throw new StorageError('File content is null')
+      }
+
+      return content
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred while getting binary file content'
+      console.error('getFileArrayBufferByKey, error', message)
+      throw new StorageError(message)
+    }
+  }
+
+  /**
    * Delete a file from S3
    */
   public async deleteFile(key: string): Promise<void> {

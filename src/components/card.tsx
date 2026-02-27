@@ -1,7 +1,5 @@
-
-import Box from '@mui/material/Box';
-import Card from '@mui/material/Card';
-import Cardn1 from './ui/card-01';
+import { Card } from "@/src/components/ui/card"
+import Cardn1 from "@/src/components/ui/card-01"
 
 export default function OutlinedCard({
   modelName,
@@ -9,16 +7,19 @@ export default function OutlinedCard({
   onDelete,
   onClick,
 }: {
-  modelName: string;
-  createTime: string;
-  onDelete?: () => void;
-  onClick?: () => void;
+  modelName: string
+  createTime: string
+  onDelete?: () => void
+  onClick?: () => void
 }) {
   return (
-    <Box sx={{ minWidth: 275 }}>
-      <Card>
-        <Cardn1 modelName={modelName} createTime={createTime} onDelete={onDelete} onClick={onClick} />
-      </Card>
-    </Box>
-  );
+    <Card className="min-w-[275px] gap-0 py-0">
+      <Cardn1
+        modelName={modelName}
+        createTime={createTime}
+        onDelete={onDelete}
+        onClick={onClick}
+      />
+    </Card>
+  )
 }

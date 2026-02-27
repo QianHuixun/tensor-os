@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:e2e:db:reset": "node scripts/playwright-db.mjs --reset",
+    "test:e2e:db:url": "node scripts/playwright-db.mjs --print-url"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

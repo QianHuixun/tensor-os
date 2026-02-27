@@ -1,4 +1,5 @@
 import { Search } from "lucide-react"
+import type { ComponentProps } from "react"
 
 import { Label } from "@/src/components/ui/label"
 import {
@@ -7,7 +8,7 @@ import {
   SidebarInput,
 } from "@/src/components/ui/sidebar"
 
-export function SearchForm({ ...props }: React.ComponentProps<"form">) {
+export function SearchForm(props: ComponentProps<"form">) {
   return (
     <form {...props}>
       <SidebarGroup className="py-0">
