@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react"
 import { FileNode } from "@/src/lib/types"
-import { useModelCardStore } from "@/src/lib/stores/model-card-store"
+import { useModelCardStore } from "@/src/lib/stores/model/model-card.store"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 
 export function useModelCard(modelId: string) {

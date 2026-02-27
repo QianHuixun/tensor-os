@@ -3,7 +3,7 @@
 import * as React from "react"
 import { LucideBookmarkPlus } from "@/src/components/icon/LucideBookmarkPlus"
 import { LucideBookmarkMinus } from "@/src/components/icon/LucideBookmarkMinus"
-import { useFavoritesStore } from "@/src/lib/stores/favorites-store"
+import { useFavoritesStore } from "@/src/lib/stores/favorites/favorites.store"
 import type { FavoriteButtonProps } from "@/src/lib/types/components"
 import { cn } from "@/lib/utils"
 

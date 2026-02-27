@@ -2,7 +2,7 @@ import { create } from "zustand"
 import type { DatasetDetailsStore } from "@/src/lib/types/stores"
 import type { Dataset, DatasetVersion, FileItem } from "@/src/lib/types"
 import { getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
-import { useDatasetStore } from "@/src/lib/stores/dataset-store"
+import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 

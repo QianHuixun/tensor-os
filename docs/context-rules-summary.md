@@ -31,7 +31,14 @@
 ## 状态与数据持久化
 
 - 状态管理统一使用 Zustand。
-- Store 统一存放在 `src/lib/stores`。
+- Store 默认存放在 `src/lib/stores`，并按业务域拆分子目录（如 `dataset/`、`model/`、`auth/`、`ui/`）。
+- 命名规范：
+  - 文件名统一使用 `*.store.ts`（如 `dataset.store.ts`）。
+  - 导出 hook 统一使用 `useXxxStore`。
+- 全局可复用状态放在 `src/lib/stores`；仅页面私有的临时表单状态可就近放在页面目录（或 `features` 子目录），避免伪全局状态。
+- 单个 store 文件建议控制在 150 行以内；超出时按 `state / actions / selectors` 或 slice 拆分。
+- 禁止在组件中直接写复杂状态变更逻辑；应下沉到 store action。
+- 新增或重构 store 时，建议补充最小可验证用例（store 单测或关键 action 回归测试）。
 - Metadata 不允许存储在 localStorage，必须持久化到数据库。
 
 ## 类型规范

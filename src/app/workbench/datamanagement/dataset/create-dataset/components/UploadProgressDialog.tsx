@@ -1,5 +1,5 @@
 import { ProgressBar } from "@/src/components/ui/progress-bar"
-import { useCreateDatasetFormStore } from "@/src/lib/stores/create-dataset-form-store"
+import { useCreateDatasetFormStore } from "@/src/lib/stores/dataset/create-dataset-form.store"
 
 interface UploadProgressDialogProps {
   totalFiles: number

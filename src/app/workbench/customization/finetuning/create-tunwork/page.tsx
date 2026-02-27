@@ -18,9 +18,9 @@ import type {
     ValidationSetType,
 } from "@/src/lib/types/finetuning"
 import { useState, useEffect, useRef } from "react"
-import { useModelStore } from "@/src/lib/stores/model-store"
-import { useDatasetStore } from "@/src/lib/stores/dataset-store"
-import { useDatasetVersionStore } from "@/src/lib/stores/dataset-version-store"
+import { useModelStore } from "@/src/lib/stores/model/model.store"
+import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
+import { useDatasetVersionStore } from "@/src/lib/stores/dataset/dataset-version.store"
 import type { Dataset, DatasetVersion } from "@/src/lib/types"
 
 

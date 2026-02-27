@@ -9,7 +9,7 @@ import {
 } from "@/src/components/ui/field"
 import { Input } from "@/src/components/ui/input"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
-import { useCreateDatasetFormStore } from "@/src/lib/stores/create-dataset-form-store"
+import { useCreateDatasetFormStore } from "@/src/lib/stores/dataset/create-dataset-form.store"
 import type { UploadCardProps } from "@/src/lib/types/components"
 
 export function UploadCard({

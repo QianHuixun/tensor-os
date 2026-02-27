@@ -4,7 +4,7 @@ import type { FileItem, FileNode, Model } from "@/src/lib/types"
 import type { UnknownRecord } from "@/src/lib/types/api"
 import { S3Provider } from "@/src/app/storage/provider/s3"
 import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
-import { useModelStore } from "@/src/lib/stores/model-store"
+import { useModelStore } from "@/src/lib/stores/model/model.store"
 import { isImageFile, isTextFile } from "@/src/app/workbench/customization/modelrepo/[modelcard]/utils"
 
 const isRecord = (value: unknown): value is UnknownRecord =>

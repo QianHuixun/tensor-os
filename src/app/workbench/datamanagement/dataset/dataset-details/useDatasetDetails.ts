@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { useDatasetDetailsStore } from "@/src/lib/stores/dataset-details-store"
+import { useDatasetDetailsStore } from "@/src/lib/stores/dataset/dataset-details.store"
 
 export function useDatasetDetails(datasetId: string) {
   const router = useRouter()

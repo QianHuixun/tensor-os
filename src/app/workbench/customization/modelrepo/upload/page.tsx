@@ -18,7 +18,7 @@ import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { getModels, replaceModels } from "@/src/services/metadata"
-import { useModelStore } from "@/src/lib/stores/model-store"
+import { useModelStore } from "@/src/lib/stores/model/model.store"
 
 export default function ModelUploadPage() {
   const router = useRouter()

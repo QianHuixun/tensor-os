@@ -14,7 +14,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/src/components/ui/avatar"
 import { authClient } from "@/src/app/api/auth/[...all]/auth-client"
 import { AvatarSettingsDialog } from "@/src/components/avatar-settings-dialog"
-import { useUserAvatarStore } from "@/src/lib/stores/user-avatar-store"
+import { useUserAvatarStore } from "@/src/lib/stores/user/user-avatar.store"
 
 export function UserMenu() {
   const router = useRouter()

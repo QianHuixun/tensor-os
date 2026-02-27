@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src
 import OutlinedCard from "@/src/components/card"
 import { useRouter } from "next/navigation"
 import { formatDateTime_year_month_day } from "@/src/lib/utils/formatdatetime"
-import { useModelStore } from "@/src/lib/stores/model-store"
+import { useModelStore } from "@/src/lib/stores/model/model.store"
 
 export default function ModelRepoPage() {
   const router = useRouter()

@@ -29,7 +29,7 @@ import {
   SidebarRail,
 } from "@/src/components/ui/sidebar"
 import { FavoriteButton } from "@/src/components/favorite-button"
-import { useFavoritesStore } from "@/src/lib/stores/favorites-store"
+import { useFavoritesStore } from "@/src/lib/stores/favorites/favorites.store"
 import type { FavoriteItem } from "@/src/lib/types/favorites"
 import type { NavItem, NavGroup } from "@/src/lib/types/navigation"
 

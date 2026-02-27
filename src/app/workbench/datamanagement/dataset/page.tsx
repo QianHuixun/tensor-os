@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu"
-import { useDatasetStore } from "@/src/lib/stores/dataset-store"
+import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
 
 export default function DatasetPage() {
     const router = useRouter()

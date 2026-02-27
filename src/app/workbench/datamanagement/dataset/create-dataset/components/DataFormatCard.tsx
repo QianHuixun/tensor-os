@@ -1,7 +1,7 @@
 import { Button } from "@/src/components/ui/button"
 import { Card, CardContent } from "@/src/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/src/components/ui/field"
-import { useCreateDatasetFormStore } from "@/src/lib/stores/create-dataset-form-store"
+import { useCreateDatasetFormStore } from "@/src/lib/stores/dataset/create-dataset-form.store"
 import type {
   TextGenerationType,
   VectorizationType,
