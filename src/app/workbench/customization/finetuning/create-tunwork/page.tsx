@@ -1,13 +1,12 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Zap, RotateCw, Plus, ChevronDown, ChevronUp, SlidersHorizontal, Search, ChevronRight } from "lucide-react"
+import { ArrowLeft, Zap, RotateCw, Plus, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/src/components/ui/card"
 import { Input } from "@/src/components/ui/input"
 import {
     Field,
-    FieldDescription,
     FieldGroup,
     FieldLabel,
 } from "@/src/components/ui/field"
@@ -21,7 +20,7 @@ import { useState, useEffect, useRef } from "react"
 import { useModelStore } from "@/src/lib/stores/model/model.store"
 import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
 import { useDatasetVersionStore } from "@/src/lib/stores/dataset/dataset-version.store"
-import type { Dataset, DatasetVersion } from "@/src/lib/types"
+import { DatasetVersionSelector, type SelectedDatasetVersion } from "./components/DatasetVersionSelector"
 
 
 const TASK_NAME_MAX_LENGTH = 50
@@ -43,179 +42,6 @@ const TRAINING_METHOD_OPTIONS: Array<{
         description: "对模型所有参数进行训练,需要更高算力资源,适合对效果要求极高的场景。",
     },
 ]
-
-type SelectedDatasetVersion = {
-    datasetId: string
-    datasetName: string
-    version: string
-}
-
-function DatasetVersionSelector({
-    datasets,
-    versions,
-    selected,
-    onSelectionChange,
-    placeholder = "请选择",
-}: {
-    datasets: Dataset[]
-    versions: DatasetVersion[]
-    selected: SelectedDatasetVersion[]
-    onSelectionChange: (items: SelectedDatasetVersion[]) => void
-    placeholder?: string
-}) {
-    const [isOpen, setIsOpen] = useState(false)
-    const [search, setSearch] = useState("")
-    const [hoveredDatasetId, setHoveredDatasetId] = useState<string | null>(null)
-    const containerRef = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-                setIsOpen(false)
-            }
-        }
-        if (isOpen) {
-            document.addEventListener("mousedown", handleClickOutside)
-        }
-        return () => document.removeEventListener("mousedown", handleClickOutside)
-    }, [isOpen])
-
-    const filteredDatasets = datasets.filter(d =>
-        d.name.toLowerCase().includes(search.toLowerCase())
-    )
-    const displayVersions = hoveredDatasetId
-        ? versions.filter(v => v.datasetId === hoveredDatasetId)
-        : []
-    const hoveredDataset = datasets.find(d => d.id === hoveredDatasetId) ?? null
-
-    const isVersionSelected = (datasetId: string, version: string) =>
-        selected.some(s => s.datasetId === datasetId && s.version === version)
-
-    const getDatasetVersionCount = (datasetId: string) =>
-        versions.filter(v => v.datasetId === datasetId).length
-
-    const getDatasetSelectedCount = (datasetId: string) =>
-        selected.filter(s => s.datasetId === datasetId).length
-
-    const isDatasetFullySelected = (datasetId: string) => {
-        const total = getDatasetVersionCount(datasetId)
-        return total > 0 && getDatasetSelectedCount(datasetId) === total
-    }
-
-    const isDatasetPartiallySelected = (datasetId: string) => {
-        const count = getDatasetSelectedCount(datasetId)
-        return count > 0 && !isDatasetFullySelected(datasetId)
-    }
-
-    const toggleVersion = (datasetId: string, datasetName: string, version: string) => {
-        if (isVersionSelected(datasetId, version)) {
-            onSelectionChange(selected.filter(s => !(s.datasetId === datasetId && s.version === version)))
-        } else {
-            onSelectionChange([...selected, { datasetId, datasetName, version }])
-        }
-    }
-
-    const toggleDataset = (dataset: Dataset) => {
-        const datasetVersions = versions.filter(v => v.datasetId === dataset.id)
-        if (datasetVersions.length === 0) return
-        if (isDatasetFullySelected(dataset.id)) {
-            onSelectionChange(selected.filter(s => s.datasetId !== dataset.id))
-        } else {
-            const existingVersions = new Set(
-                selected.filter(s => s.datasetId === dataset.id).map(s => s.version)
-            )
-            const toAdd = datasetVersions
-                .filter(v => !existingVersions.has(v.version))
-                .map(v => ({ datasetId: dataset.id, datasetName: dataset.name, version: v.version }))
-            onSelectionChange([...selected, ...toAdd])
-        }
-    }
-
-    const displayText = selected.map(s => `${s.datasetName}(${s.version})`).join(", ")
-
-    return (
-        <div className="relative" ref={containerRef}>
-            <Input
-                placeholder={placeholder}
-                value={displayText}
-                readOnly
-                className="cursor-pointer"
-                onClick={() => setIsOpen(prev => !prev)}
-            />
-            {isOpen && (
-                <div className="absolute left-0 top-full mt-1 z-20 w-full rounded-md border bg-white shadow-lg">
-                    <div className="flex items-center gap-2 border-b px-3 py-2">
-                        <Search className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                        <input
-                            type="text"
-                            placeholder="搜索数据集"
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            className="flex-1 text-sm outline-none bg-transparent placeholder:text-muted-foreground"
-                        />
-                    </div>
-                    <div className="flex" style={{ minHeight: "180px", maxHeight: "260px" }}>
-                        <div className="w-1/2 overflow-y-auto border-r">
-                            {filteredDatasets.length === 0 ? (
-                                <div className="px-4 py-3 text-sm text-muted-foreground">暂无数据集</div>
-                            ) : (
-                                filteredDatasets.map(dataset => (
-                                    <div
-                                        key={dataset.id}
-                                        onMouseEnter={() => setHoveredDatasetId(dataset.id)}
-                                        className={[
-                                            "flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/30 transition-colors",
-                                            hoveredDatasetId === dataset.id ? "bg-muted/20" : "",
-                                        ].join(" ")}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={isDatasetFullySelected(dataset.id)}
-                                            ref={(el) => { if (el) el.indeterminate = isDatasetPartiallySelected(dataset.id) }}
-                                            onChange={() => toggleDataset(dataset)}
-                                            onClick={e => e.stopPropagation()}
-                                            className="h-4 w-4 accent-primary flex-shrink-0"
-                                        />
-                                        <span className="flex-1 text-sm truncate">{dataset.name}</span>
-                                        <ChevronRight className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                        <div className="w-1/2 overflow-y-auto">
-                            {hoveredDatasetId === null ? (
-                                <div className="px-4 py-3 text-xs text-muted-foreground">悬停数据集查看版本</div>
-                            ) : displayVersions.length === 0 ? (
-                                <div className="px-4 py-3 text-sm text-muted-foreground">暂无版本</div>
-                            ) : (
-                                displayVersions.map(ver => (
-                                    <div
-                                        key={ver.version}
-                                        className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-muted/30 transition-colors"
-                                        onClick={() => toggleVersion(ver.datasetId, hoveredDataset?.name ?? "", ver.version)}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={isVersionSelected(ver.datasetId, ver.version)}
-                                            onChange={() => {}}
-                                            className="h-4 w-4 accent-primary flex-shrink-0"
-                                        />
-                                        <span className="text-sm">
-                                            {ver.version}
-                                            {hoveredDataset?.dataVolume != null
-                                                ? ` (数据量: ${hoveredDataset.dataVolume})`
-                                                : ""}
-                                        </span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
-        </div>
-    )
-}
 
 type ParameterFieldConfig = {
     key: keyof TrainingParameters
@@ -938,4 +764,3 @@ export default function CreateTunworkPage() {
         </div>
     )
 }
-

@@ -1,9 +1,6 @@
 import { ProgressBar } from "@/src/components/ui/progress-bar"
 import { useCreateDatasetFormStore } from "@/src/lib/stores/dataset/create-dataset-form.store"
-
-interface UploadProgressDialogProps {
-  totalFiles: number
-}
+import type { UploadProgressDialogProps } from "@/src/lib/types/components"
 
 export function UploadProgressDialog({ totalFiles }: UploadProgressDialogProps) {
   const showProgressDialog = useCreateDatasetFormStore((s) => s.showProgressDialog)

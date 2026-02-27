@@ -22,3 +22,7 @@ export interface UploadCardProps {
   onDrop: (event: DragEvent) => void
   onFolderInputChange: (event: ChangeEvent<HTMLInputElement>) => void
 }
+
+export interface UploadProgressDialogProps {
+  totalFiles: number
+}
