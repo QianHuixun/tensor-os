@@ -144,6 +144,22 @@ export async function waitForDatasetAbsent(
     .toBe("absent");
 }
 
+export async function waitForModelAbsent(
+  page: Page,
+  modelName: string,
+  timeout: number = 120_000,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const model = await findModelByName(page, modelName);
+        return model ? "present" : "absent";
+      },
+      { timeout },
+    )
+    .toBe("absent");
+}
+
 export async function uploadModelByPublicLink(
   page: Page,
   modelName: string,
@@ -182,6 +198,18 @@ export async function uploadModelByLocalDirectory(
   await expect(page.getByText(modelName).first()).toBeVisible({ timeout: 120_000 });
 
   return waitForModelByName(page, modelName);
+}
+
+export async function deleteModelFromList(page: Page, modelName: string): Promise<void> {
+  await page.goto("/workbench/customization/modelrepo");
+
+  const modelNameHeading = page.getByRole("heading", { name: modelName, exact: true }).first();
+  await expect(modelNameHeading).toBeVisible({ timeout: 120_000 });
+
+  const modelCard = modelNameHeading.locator("xpath=ancestor::div[contains(@class,'cursor-')][1]");
+  await modelCard.getByRole("button", { name: "删除" }).click();
+
+  await expect(modelNameHeading).toHaveCount(0, { timeout: 120_000 });
 }
 
 export async function createDatasetByLocalUpload(

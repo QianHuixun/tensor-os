@@ -1,19 +1,29 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { loginToPath, prepareClientState } from "./helpers/real-chain";
+import {
+  createE2ELoginCredentials,
+  loginWithCredentialsToPath,
+  prepareClientState,
+  registerE2EUser,
+  type E2ELoginCredentials,
+} from "./helpers/real-chain";
 import {
   createDatasetByLocalUpload,
   createNewDatasetVersionByLocalUpload,
   createUniqueName,
+  deleteModelFromList,
   deleteDatasetFromList,
   deleteDatasetVersionFromDetails,
   findDatasetByName,
+  findModelByName,
   getDatasetVersions,
   type DatasetItem,
+  waitForModelAbsent,
   uploadModelByLocalDirectory,
   uploadModelByPublicLink,
   waitForDatasetAbsent,
 } from "./helpers/workbench-chain";
+import { cleanupE2EStorageArtifacts } from "./helpers/storage-cleanup";
 
 const MODEL_PUBLIC_LINK = "https://www.modelscope.cn/Qwen/Qwen3-0.6B.git";
 const MODEL_LOCAL_DIRECTORY = path.resolve(process.cwd(), "tests/public");
@@ -23,8 +33,28 @@ const DATASET_CREATE_DIRECTORY = path.resolve(process.cwd(), "tests/public");
 const DATASET_NEW_VERSION_DIRECTORY = path.resolve(process.cwd(), "docs");
 
 test.describe.serial("工作台核心链路回归（真实链路）", () => {
+  let suiteCredentials: E2ELoginCredentials;
+  const createdModelNames = new Set<string>();
+  const createdDatasetNames = new Set<string>();
   let createdDataset: DatasetItem | null = null;
   let createdVersion: string | null = null;
+
+  test.beforeAll(async ({ browser }) => {
+    const preCleanup = await cleanupE2EStorageArtifacts();
+    if (preCleanup.remainingKeys.length > 0) {
+      throw new Error(`测试开始前检测到未清理对象: ${preCleanup.remainingKeys.join(", ")}`);
+    }
+
+    const context = await browser.newContext({ baseURL: process.env.NEXT_PUBLIC_BASE_URL || "http://127.0.0.1:3100" });
+    const page = await context.newPage();
+    try {
+      await prepareClientState(page);
+      suiteCredentials = createE2ELoginCredentials();
+      await registerE2EUser(page, suiteCredentials);
+    } finally {
+      await context.close();
+    }
+  });
 
   test.beforeEach(async ({ page }) => {
     await prepareClientState(page);
@@ -33,12 +63,65 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
     });
   });
 
+  test.afterAll(async ({ browser }) => {
+    if (!suiteCredentials) {
+      return;
+    }
+
+    const context = await browser.newContext({ baseURL: process.env.NEXT_PUBLIC_BASE_URL || "http://127.0.0.1:3100" });
+    const page = await context.newPage();
+
+    try {
+      await prepareClientState(page);
+      page.on("dialog", async (dialog) => {
+        await dialog.accept();
+      });
+
+      for (const modelName of createdModelNames) {
+        try {
+          await loginWithCredentialsToPath(page, "/workbench/customization/modelrepo", suiteCredentials);
+          const model = await findModelByName(page, modelName);
+          if (!model) {
+            continue;
+          }
+          await deleteModelFromList(page, modelName);
+          await waitForModelAbsent(page, modelName);
+        } catch (error) {
+          console.warn(`清理模型失败: ${modelName}`, error);
+        }
+      }
+
+      for (const datasetName of createdDatasetNames) {
+        try {
+          await loginWithCredentialsToPath(page, "/workbench/datamanagement/dataset", suiteCredentials);
+          const dataset = await findDatasetByName(page, datasetName);
+          if (!dataset) {
+            continue;
+          }
+          await deleteDatasetFromList(page, datasetName);
+          await waitForDatasetAbsent(page, datasetName);
+        } catch (error) {
+          console.warn(`清理数据集失败: ${datasetName}`, error);
+        }
+      }
+
+      const cleanupResult = await cleanupE2EStorageArtifacts();
+      if (cleanupResult.remainingKeys.length > 0) {
+        throw new Error(`测试结束后仍有对象未删除: ${cleanupResult.remainingKeys.join(", ")}`);
+      }
+
+    } finally {
+      await context.close();
+    }
+  });
+
   test("模型上传：本地上传确认提交流程可用并写入模型仓库", async ({ page }) => {
     test.setTimeout(180_000);
-    await loginToPath(page, "/workbench/customization/modelrepo/upload");
+    await loginWithCredentialsToPath(page, "/workbench/customization/modelrepo/upload", suiteCredentials);
 
     const modelName = createUniqueName("E2E-Model");
     const createdModel = await uploadModelByLocalDirectory(page, modelName, MODEL_LOCAL_DIRECTORY);
+    createdModelNames.add(modelName);
 
     expect(createdModel.uploadType).toBe("local");
     expect(createdModel.giteaRepo).toBeUndefined();
@@ -46,11 +129,12 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
 
   test("模型详情：分支切换、文件下载、提交记录查看可用", async ({ page }) => {
     test.setTimeout(240_000);
-    await loginToPath(page, "/workbench/customization/modelrepo/upload");
+    await loginWithCredentialsToPath(page, "/workbench/customization/modelrepo/upload", suiteCredentials);
     const modelName = createUniqueName("E2E-Model-Link");
     const createdModel = await uploadModelByPublicLink(page, modelName, MODEL_PUBLIC_LINK);
+    createdModelNames.add(modelName);
 
-    await loginToPath(page, `/workbench/customization/modelrepo/${createdModel.id}`);
+    await loginWithCredentialsToPath(page, `/workbench/customization/modelrepo/${createdModel.id}`, suiteCredentials);
     await expect(page).toHaveURL(new RegExp(`/workbench/customization/modelrepo/${createdModel.id}$`));
 
     const branchButton = page.locator("button:has(svg.lucide-git-branch)").first();
@@ -106,7 +190,7 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
 
   test("创建数据集：本地上传提交后写入数据集与 V1 版本", async ({ page }) => {
     test.setTimeout(180_000);
-    await loginToPath(page, "/workbench/datamanagement/dataset/create-dataset");
+    await loginWithCredentialsToPath(page, "/workbench/datamanagement/dataset/create-dataset", suiteCredentials);
 
     const datasetName = createUniqueName("E2E-Dataset");
     const { dataset, initialVersion } = await createDatasetByLocalUpload(page, {
@@ -116,6 +200,7 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
     });
 
     createdDataset = dataset;
+    createdDatasetNames.add(dataset.name);
     expect(initialVersion.version).toBe("V1");
     expect(initialVersion.uploadType).toBe("local");
   });
@@ -126,7 +211,7 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
       throw new Error("前置数据集不存在，无法执行新建版本链路测试");
     }
 
-    await loginToPath(page, `/workbench/datamanagement/dataset/dataset-details/${createdDataset.id}`);
+    await loginWithCredentialsToPath(page, `/workbench/datamanagement/dataset/dataset-details/${createdDataset.id}`, suiteCredentials);
     const { version } = await createNewDatasetVersionByLocalUpload(page, {
       datasetId: createdDataset.id,
       description: "E2E 新建版本",
@@ -145,7 +230,7 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
       throw new Error("前置数据集版本不存在，无法执行删除链路测试");
     }
 
-    await loginToPath(page, `/workbench/datamanagement/dataset/dataset-details/${createdDataset.id}`);
+    await loginWithCredentialsToPath(page, `/workbench/datamanagement/dataset/dataset-details/${createdDataset.id}`, suiteCredentials);
     await deleteDatasetVersionFromDetails(page, {
       datasetId: createdDataset.id,
       version: createdVersion,
@@ -173,10 +258,12 @@ test.describe.serial("工作台核心链路回归（真实链路）", () => {
       });
       deleteDatasetName = fallbackDataset.dataset.name;
       deleteDatasetId = fallbackDataset.dataset.id;
+      createdDatasetNames.add(deleteDatasetName);
     }
 
     await deleteDatasetFromList(page, deleteDatasetName);
     await waitForDatasetAbsent(page, deleteDatasetName);
+    createdDatasetNames.delete(deleteDatasetName);
 
     const versionsAfterDeleteDataset = await getDatasetVersions(page);
     expect(versionsAfterDeleteDataset.some((version) => version.datasetId === deleteDatasetId)).toBe(false);
