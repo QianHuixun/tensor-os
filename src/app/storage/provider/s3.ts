@@ -11,6 +11,36 @@ import {
 } from '@/src/lib/types/storage';
 import { apiClient } from '@/src/lib/request/api';
 
+const INVALID_STORAGE_SEGMENT_CHARS = /[<>:"|?*\u0000-\u001f]/g
+
+function sanitizeStorageSegment(segment: string): string {
+  const trimmed = segment.trim()
+  if (!trimmed) {
+    return "_"
+  }
+
+  return trimmed.replace(INVALID_STORAGE_SEGMENT_CHARS, "_")
+}
+
+function normalizeStoragePath(path: string, label: string): string {
+  const normalized = path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")
+  const parts = normalized.split("/").filter(Boolean)
+
+  if (parts.length === 0) {
+    throw new UploadError(`${label} 不能为空`)
+  }
+
+  const sanitizedParts = parts.map((part) => {
+    if (part === "." || part === "..") {
+      throw new UploadError(`${label} 包含非法路径片段`)
+    }
+
+    return sanitizeStorageSegment(part)
+  })
+
+  return sanitizedParts.join("/")
+}
+
 /**
  * Generate a UUID that works in both browser and Node.js environments
  */
@@ -145,15 +175,16 @@ export class S3Provider implements StorageProvider {
       // 如果 filename 包含路径分隔符，说明是完整的相对路径，直接使用
       // 否则生成唯一文件名
       let finalFilename: string;
-      if (filename.includes('/')) {
+      if (filename.includes('/') || filename.includes('\\')) {
         // 保留原始路径和文件名
-        finalFilename = filename;
+        finalFilename = normalizeStoragePath(filename, "文件路径");
       } else {
         // 单个文件，生成唯一文件名
         finalFilename = this.generateUniqueFilename(filename);
       }
       
-      const key = folder ? `${folder}/${finalFilename}` : finalFilename;
+      const normalizedFolder = folder ? normalizeStoragePath(folder, "存储目录") : "";
+      const key = normalizedFolder ? `${normalizedFolder}/${finalFilename}` : finalFilename;
 
       // Convert Blob to Buffer if needed
       let fileContent: Buffer | string;

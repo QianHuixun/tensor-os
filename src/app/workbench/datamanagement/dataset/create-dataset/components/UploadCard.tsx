@@ -35,8 +35,8 @@ export function UploadCard({
     webkitdirectory: "",
   }
   return (
-    <Card>
-      <CardContent className="pt-6">
+    <Card className="gap-0 py-0">
+      <CardContent className="p-4">
         <FieldGroup>
           <Field>
             <div className="flex items-center gap-2">
@@ -57,22 +57,18 @@ export function UploadCard({
                   type="button"
                   variant={uploadType === "local" ? "default" : "outline"}
                   onClick={() => setUploadType("local")}
-                  className={`flex-1 ${
-                    uploadType === "local" ? "bg-foreground hover:bg-foreground/90 text-white" : ""
-                  }`}
+                  className="h-9 flex-1"
                 >
-                  <Upload className="h-4 w-4 mr-2" />
+                  <Upload className="mr-1.5 size-3.5" />
                   本地上传
                 </Button>
                 <Button
                   type="button"
                   variant={uploadType === "link" ? "default" : "outline"}
                   onClick={() => setUploadType("link")}
-                  className={`flex-1 ${
-                    uploadType === "link" ? "bg-foreground hover:bg-foreground/90 text-white" : ""
-                  }`}
+                  className="h-9 flex-1"
                 >
-                  <Link2 className="h-4 w-4 mr-2" />
+                  <Link2 className="mr-1.5 size-3.5" />
                   公共链接匹配
                 </Button>
               </div>
@@ -94,35 +90,31 @@ export function UploadCard({
                     onDragOver={onDragOver}
                     onDragLeave={onDragLeave}
                     onDrop={onDrop}
-                    className={`
-                      border-2 border-dashed rounded-lg p-6 text-center cursor-pointer
-                      transition-colors min-h-[240px] flex flex-col items-center justify-center
-                      ${isDragging ? "border-primary bg-primary/10" : "border-border hover:border-border hover:bg-muted/30"}
-                    `}
+                    className={`console-dropzone ${isDragging ? "console-dropzone-active" : ""}`}
                   >
                     <Folder
-                      className={`h-12 w-12 mx-auto mb-3 ${
-                        isDragging ? "text-primary" : "text-muted-foreground/80"
+                      className={`mx-auto mb-3 size-12 ${
+                        isDragging ? "text-[#155db8]" : "text-[#8b95a6]"
                       }`}
                     />
-                    <p className="text-sm text-muted-foreground mb-2">点击或拖拽文件夹到此区域上传</p>
-                    <p className="text-xs text-muted-foreground/80">将保留文件夹结构</p>
+                    <p className="mb-2 text-[13px] text-[#4f5b6f]">点击或拖拽文件夹到此区域上传</p>
+                    <p className="text-xs text-[#8b95a6]">将保留文件夹结构</p>
                   </div>
 
                   {selectedFiles.length > 0 && (
                     <div className="space-y-2 py-3">
-                      <p className="text-sm text-muted-foreground font-medium">已选择文件夹 ({folders.length})</p>
+                      <p className="text-[13px] font-medium text-[#697386]">已选择文件夹 ({folders.length})</p>
                       <div className="space-y-2 max-h-48 overflow-y-auto">
                         {folders.map((folder, index) => (
                           <div
                             key={`${folder.path}-${index}`}
-                            className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border border-border"
+                            className="flex items-center justify-between rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-3"
                           >
                             <div className="flex items-center gap-3 flex-1 min-w-0">
-                              <Folder className="h-5 w-5 text-primary shrink-0" />
+                              <Folder className="size-5 shrink-0 text-[#155db8]" />
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm text-foreground truncate">{folder.path}</p>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="truncate text-[13px] text-[#171c26]">{folder.path}</p>
+                                <p className="text-xs text-[#697386]">
                                   {folder.fileCount} 个文件 · {formatFileSize(folder.totalSize)}
                                 </p>
                               </div>
@@ -143,7 +135,7 @@ export function UploadCard({
                     value={publicLink}
                     onChange={(e) => setPublicLink(e.target.value)}
                   />
-                  <FieldDescription>请输入可公开访问的数据集文件链接</FieldDescription>
+                  <FieldDescription className="text-xs text-[#697386]">请输入可公开访问的数据集文件链接</FieldDescription>
                 </div>
               )}
             </div>

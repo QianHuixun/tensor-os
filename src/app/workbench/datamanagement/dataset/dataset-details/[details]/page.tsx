@@ -61,57 +61,48 @@ export default function DatasetDetailsPage() {
 
   if (!dataset) {
     return (
-      <div className="min-h-screen bg-muted/30 flex items-center justify-center">
+      <div className="console-page flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground">加载中...</p>
+          <p className="text-[13px] text-[#697386]">加载中...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <div className="max-w-8xl mx-auto p-6">
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => router.back()} className="h-9 w-9">
-                <ArrowLeft className="h-5 w-5" />
+    <div className="console-page">
+      <div className="console-shell-wide space-y-5">
+        <div className="console-header">
+          <div className="space-y-3">
+            <div className="console-title-row">
+              <Button variant="ghost" size="icon-sm" onClick={() => router.back()} aria-label="返回">
+                <ArrowLeft className="size-4" />
               </Button>
-              <div className="flex items-center gap-3">
-                <Folder className="h-6 w-6 text-muted-foreground" />
-                <h1 className="text-2xl font-bold">{dataset.name}</h1>
+              <div className="console-icon">
+                <Folder className="size-4" />
               </div>
+              <h1 className="console-title">{dataset.name}</h1>
             </div>
-            <div className="flex items-center gap-2">
-              <Button onClick={handleCreateNewVersion} className="bg-primary hover:bg-primary/90">
-                新建版本
-              </Button>
+            <div className="grid gap-3 text-[13px] text-[#697386] md:grid-cols-4">
+              <div><span className="font-medium text-[#4f5b6f]">数据格式:</span> {dataset.dataFormat}</div>
+              <div><span className="font-medium text-[#4f5b6f]">创建者:</span> {dataset.creator}</div>
+              <div><span className="font-medium text-[#4f5b6f]">创建时间:</span> {dataset.createTime}</div>
+              <div><span className="font-medium text-[#4f5b6f]">更新时间:</span> {dataset.updateTime}</div>
             </div>
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm text-muted-foreground">
-            <div>
-              <span className="font-medium">数据格式:</span> {dataset.dataFormat}
-            </div>
-            <div>
-              <span className="font-medium">创建者:</span> {dataset.creator}
-            </div>
-            <div>
-              <span className="font-medium">创建时间:</span> {dataset.createTime}
-            </div>
-            <div>
-              <span className="font-medium">更新时间:</span> {dataset.updateTime}
-            </div>
+          <div className="flex items-center gap-2">
+            <Button onClick={handleCreateNewVersion} className="h-8 px-3">
+              新建版本
+            </Button>
           </div>
         </div>
 
-        <div className="flex gap-6">
-          <div className="w-80 bg-white rounded-lg border p-4">
+        <div className="flex flex-col gap-5 lg:flex-row">
+          <div className="console-panel w-full p-4 lg:w-80">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold">共{versions.length}版本</h2>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleCreateNewVersion}>
-                <Plus className="h-4 w-4" />
+              <h2 className="text-[15px] font-semibold text-[#171c26]">共{versions.length}版本</h2>
+              <Button variant="ghost" size="icon" className="size-8" onClick={handleCreateNewVersion}>
+                <Plus className="size-4" />
               </Button>
             </div>
             <div className="space-y-2 max-h-[calc(100vh-300px)] overflow-y-auto">
@@ -124,23 +115,23 @@ export default function DatasetDetailsPage() {
                     setSelectedFile(null)
                     setFileContent("")
                   }}
-                  className={`p-3 rounded-lg cursor-pointer transition-colors ${
+                  className={`cursor-pointer rounded-[6px] border p-3 transition-colors ${
                     selectedVersion?.version === version.version
-                      ? "bg-primary/10 border border-primary/30"
-                      : "hover:bg-muted/30 border border-transparent"
+                      ? "border-[#8bb8f4] bg-[#eef4ff]"
+                      : "border-transparent hover:bg-[#f8fbff]"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-medium text-foreground">{version.version}</span>
+                    <span className="font-medium text-[#171c26]">{version.version}</span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6"
+                          className="size-6"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <MoreVertical className="h-3 w-3" />
+                          <MoreVertical className="size-3" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -157,7 +148,7 @@ export default function DatasetDetailsPage() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-[#697386]">
                     数据量 {version.files?.length || 0} · 版本描述 {version.description || "无"}...
                   </div>
                 </div>
@@ -165,27 +156,27 @@ export default function DatasetDetailsPage() {
             </div>
           </div>
 
-          <div className="flex-1 bg-white rounded-lg border">
+          <div className="console-panel flex-1 overflow-hidden">
             {selectedVersion ? (
               <>
-                <div className="border-b">
-                  <div className="flex gap-4 px-6">
+                <div className="border-b border-[#e6eaf0]">
+                  <div className="console-tabs">
                     <button
                       onClick={() => setActiveTab("preview")}
-                      className={`py-3 px-1 border-b-2 transition-colors ${
+                      className={`console-tab ${
                         activeTab === "preview"
-                          ? "border-primary text-primary font-medium"
-                          : "border-transparent text-muted-foreground hover:text-foreground/80"
+                          ? "console-tab-active"
+                          : ""
                       }`}
                     >
                       数据预览
                     </button>
                     <button
                       onClick={() => setActiveTab("details")}
-                      className={`py-3 px-1 border-b-2 transition-colors ${
+                      className={`console-tab ${
                         activeTab === "details"
-                          ? "border-primary text-primary font-medium"
-                          : "border-transparent text-muted-foreground hover:text-foreground/80"
+                          ? "console-tab-active"
+                          : ""
                       }`}
                     >
                       版本详情
@@ -195,9 +186,9 @@ export default function DatasetDetailsPage() {
 
                 <div className="p-6">
                   {activeTab === "preview" ? (
-                    <div className="flex gap-6 h-[calc(100vh-400px)]">
-                      <div className="w-80 border rounded-lg overflow-hidden">
-                        <div className="p-3 bg-muted/30 border-b font-medium text-sm">
+                    <div className="flex h-[calc(100vh-400px)] flex-col gap-5 lg:flex-row">
+                      <div className="w-full overflow-hidden rounded-[6px] border border-[#e6eaf0] lg:w-80">
+                        <div className="border-b border-[#e6eaf0] bg-[#f8fafc] p-3 text-[13px] font-medium text-[#4f5b6f]">
                           文件列表 ({selectedVersion.files?.length || 0})
                         </div>
                         <div className="overflow-y-auto h-[calc(100vh-450px)]">
@@ -206,52 +197,52 @@ export default function DatasetDetailsPage() {
                               <div
                                 key={index}
                                 onClick={() => handleFileSelect(file)}
-                                className={`p-3 border-b cursor-pointer hover:bg-muted/30 transition-colors ${
+                                className={`cursor-pointer border-b border-[#edf1f6] p-3 transition-colors hover:bg-[#f8fbff] ${
                                   selectedFile?.fileKey === file.fileKey
-                                    ? "bg-primary/10 border-l-2 border-l-blue-600"
+                                    ? "border-l-2 border-l-[#155db8] bg-[#eef4ff]"
                                     : ""
                                 }`}
                               >
                                 <div className="flex items-center gap-2 mb-1">
-                                  <FileText className="h-4 w-4 text-muted-foreground/80" />
-                                  <span className="text-sm font-medium text-foreground truncate">
+                                  <FileText className="size-4 text-[#697386]" />
+                                  <span className="truncate text-[13px] font-medium text-[#171c26]">
                                     {file.fileName}
                                   </span>
                                 </div>
-                                <div className="text-xs text-muted-foreground">
+                                <div className="text-xs text-[#697386]">
                                   {formatFileSize(file.fileSize)}
                                 </div>
                               </div>
                             ))
                           ) : (
-                            <div className="p-6 text-center text-muted-foreground">暂无文件</div>
+                            <div className="p-6 text-center text-[13px] text-[#697386]">暂无文件</div>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex-1 border rounded-lg overflow-hidden">
+                      <div className="flex-1 overflow-hidden rounded-[6px] border border-[#e6eaf0]">
                         {selectedFile ? (
                           <div className="h-full flex flex-col">
-                            <div className="p-3 bg-muted/30 border-b">
-                              <div className="text-sm font-medium">{selectedFile.fileName}</div>
-                              <div className="text-xs text-muted-foreground mt-1">
+                            <div className="border-b border-[#e6eaf0] bg-[#f8fafc] p-3">
+                              <div className="text-[13px] font-medium text-[#171c26]">{selectedFile.fileName}</div>
+                              <div className="mt-1 text-xs text-[#697386]">
                                 存储于您的TOS路径: {selectedFile.fileKey}
                               </div>
                             </div>
                             <div className="flex-1 overflow-auto p-4">
                               {isLoadingContent ? (
                                 <div className="flex items-center justify-center h-full">
-                                  <p className="text-muted-foreground">加载中...</p>
+                                  <p className="text-[13px] text-[#697386]">加载中...</p>
                                 </div>
                               ) : contentError ? (
                                 <div className="flex items-center justify-center h-full">
                                   <div className="text-center">
                                     <Info className="h-12 w-12 text-chart-4 mx-auto mb-3" />
-                                    <p className="text-muted-foreground">{contentError}</p>
+                                    <p className="text-[13px] text-[#697386]">{contentError}</p>
                                   </div>
                                 </div>
                               ) : (
-                                <pre className="text-sm whitespace-pre-wrap wrap-break-word overflow-x-auto">
+                                <pre className="wrap-break-word overflow-x-auto whitespace-pre-wrap text-[13px]">
                                   {fileContent || "请选择文件预览"}
                                 </pre>
                               )}
@@ -260,8 +251,8 @@ export default function DatasetDetailsPage() {
                         ) : (
                           <div className="h-full flex items-center justify-center">
                             <div className="text-center">
-                              <Folder className="h-16 w-16 text-primary/80 mx-auto mb-4" />
-                              <p className="text-muted-foreground">请选择一个文件预览</p>
+                              <Folder className="mx-auto mb-4 size-16 text-[#8b95a6]" />
+                              <p className="text-[13px] text-[#697386]">请选择一个文件预览</p>
                             </div>
                           </div>
                         )}
@@ -276,13 +267,13 @@ export default function DatasetDetailsPage() {
 
                       <div className="grid grid-cols-2 gap-6">
                         <div>
-                          <div className="text-sm text-muted-foreground mb-1">数据量</div>
-                          <div className="text-lg font-semibold">{selectedVersion.files?.length || 0}</div>
+                          <div className="mb-1 text-[13px] text-[#697386]">数据量</div>
+                          <div className="text-[18px] font-semibold text-[#171c26]">{selectedVersion.files?.length || 0}</div>
                         </div>
                         <div />
                         <div>
-                          <div className="text-sm text-muted-foreground mb-1">创建时间</div>
-                          <div className="text-lg font-semibold">
+                          <div className="mb-1 text-[13px] text-[#697386]">创建时间</div>
+                          <div className="text-[18px] font-semibold text-[#171c26]">
                             {selectedVersion.createTime
                               ? new Date(selectedVersion.createTime)
                                   .toLocaleString("zh-CN", {
@@ -297,8 +288,8 @@ export default function DatasetDetailsPage() {
                           </div>
                         </div>
                         <div>
-                          <div className="text-sm text-muted-foreground mb-1">更新时间</div>
-                          <div className="text-lg font-semibold">
+                          <div className="mb-1 text-[13px] text-[#697386]">更新时间</div>
+                          <div className="text-[18px] font-semibold text-[#171c26]">
                             {selectedVersion.updateTime
                               ? new Date(selectedVersion.updateTime)
                                   .toLocaleString("zh-CN", {
@@ -328,10 +319,10 @@ export default function DatasetDetailsPage() {
                 </div>
               </>
             ) : (
-              <div className="h-[calc(100vh-300px)] flex items-center justify-center">
+              <div className="flex h-[calc(100vh-300px)] items-center justify-center">
                 <div className="text-center">
-                  <Folder className="h-16 w-16 text-muted-foreground/80 mx-auto mb-4" />
-                  <p className="text-muted-foreground">请选择一个版本查看详情</p>
+                  <Folder className="mx-auto mb-4 size-16 text-[#8b95a6]" />
+                  <p className="text-[13px] text-[#697386]">请选择一个版本查看详情</p>
                 </div>
               </div>
             )}

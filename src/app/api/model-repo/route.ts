@@ -4,6 +4,19 @@ import { db } from "@/src/db/db"
 import { modelRepo } from "@/src/db/schema"
 import type { Model } from "@/src/lib/types"
 
+function getModelRepoErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (
+    message.includes("fine_tuning_task_id") ||
+    message.includes("metadata") ||
+    message.includes("column")
+  ) {
+    return "模型仓库数据表结构过旧，请先执行最新数据库迁移后重试"
+  }
+
+  return null
+}
+
 function toModel(row: typeof modelRepo.$inferSelect): Model {
   return {
     id: row.id,
@@ -20,6 +33,8 @@ function toModel(row: typeof modelRepo.$inferSelect): Model {
     files: (row.files as Model["files"]) ?? undefined,
     createdAt: row.createdAt.toISOString(),
     giteaRepo: (row.giteaRepo as Model["giteaRepo"]) ?? undefined,
+    fineTuningTaskId: row.fineTuningTaskId ?? undefined,
+    metadata: (row.metadata as Model["metadata"]) ?? undefined,
   }
 }
 
@@ -41,6 +56,8 @@ function toModelInsert(item: Model): typeof modelRepo.$inferInsert {
     files: item.files ?? null,
     createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
     giteaRepo: item.giteaRepo ?? null,
+    fineTuningTaskId: item.fineTuningTaskId ?? null,
+    metadata: item.metadata ?? null,
   }
 }
 
@@ -50,7 +67,11 @@ export async function GET() {
     return NextResponse.json(rows.map(toModel))
   } catch (error) {
     console.error("加载模型仓库元数据失败:", error)
-    return NextResponse.json({ error: "加载模型仓库元数据失败" }, { status: 500 })
+    const friendlyMessage = getModelRepoErrorMessage(error)
+    return NextResponse.json(
+      { error: friendlyMessage ?? "加载模型仓库元数据失败" },
+      { status: 500 }
+    )
   }
 }
 
@@ -73,6 +94,10 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("保存模型仓库元数据失败:", error)
-    return NextResponse.json({ error: "保存模型仓库元数据失败" }, { status: 500 })
+    const friendlyMessage = getModelRepoErrorMessage(error)
+    return NextResponse.json(
+      { error: friendlyMessage ?? "保存模型仓库元数据失败" },
+      { status: 500 }
+    )
   }
 }

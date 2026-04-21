@@ -6,6 +6,7 @@ import type {
   VisualUnderstandingType,
   VectorizationType,
 } from "@/src/lib/types/dataset"
+import type { CreateFineTuningTaskPayload, FineTuningLog, FineTuningTask } from "@/src/lib/types/finetuning"
 
 /**
  * Model Card Commit
@@ -138,6 +139,26 @@ export interface DatasetVersionStore {
   addVersion: (version: DatasetVersion) => void
   deleteVersionsByDatasetId: (datasetId: string) => Promise<void>
   replaceAllVersions: (versions: DatasetVersion[]) => void
+}
+
+/**
+ * Fine-tuning Store
+ */
+export interface FineTuningStore {
+  tasks: FineTuningTask[]
+  selectedTask: FineTuningTask | null
+  logs: FineTuningLog[]
+  isLoading: boolean
+  isSubmitting: boolean
+  error: string | null
+  fetchTasks: () => Promise<void>
+  createTask: (payload: CreateFineTuningTaskPayload) => Promise<FineTuningTask>
+  fetchTask: (taskId: string) => Promise<FineTuningTask | null>
+  fetchLogs: (taskId: string) => Promise<void>
+  cancelTask: (taskId: string) => Promise<void>
+  retryTask: (taskId: string) => Promise<void>
+  deleteTask: (taskId: string) => Promise<void>
+  reset: () => void
 }
 
 /**

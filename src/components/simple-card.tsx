@@ -9,7 +9,7 @@ export default function OutlinedCard({
   createTime: string
 }) {
   return (
-    <Card className="min-w-[275px] gap-0 py-0">
+    <Card className="min-w-[275px] gap-0 rounded-[6px] border-[#e6eaf0] bg-white py-0 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <Cardn2 modelName={modelName} createTime={createTime} />
     </Card>
   )

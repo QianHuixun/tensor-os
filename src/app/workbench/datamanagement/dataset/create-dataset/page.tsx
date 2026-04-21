@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Database } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { useDrag } from "@/src/app/hooks/useDrag"
 import { S3Provider } from "@/src/app/storage/provider/s3"
@@ -401,16 +401,26 @@ export default function CreateDatasetPage() {
   const folders = getFolders(selectedFiles)
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={handleBack} className="h-9 w-9">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <h1 className="text-2xl font-bold">创建数据集</h1>
+    <div className="console-page">
+      <div className="console-shell space-y-5">
+        <div className="console-header">
+          <div className="space-y-2">
+            <div className="console-title-row">
+              <Button variant="ghost" size="icon-sm" onClick={handleBack} aria-label="返回">
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div className="console-icon">
+                <Database className="size-4" />
+              </div>
+              <h1 className="console-title">创建数据集</h1>
+            </div>
+            <p className="console-description">
+              设置数据集基础信息、数据格式和上传方式。
+            </p>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <BasicInfoCard />
 
           <DataFormatCard />
@@ -428,13 +438,15 @@ export default function CreateDatasetPage() {
             onFolderInputChange={handleFolderInputChange}
           />
 
-          <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={handleBack}>
-              取消
-            </Button>
-            <Button type="submit" className="bg-primary hover:bg-primary/90" disabled={isUploading}>
-              {isUploading ? "上传中..." : "创建数据集"}
-            </Button>
+          <div className="console-actionbar">
+            <div className="flex justify-end gap-3 md:ml-auto">
+              <Button type="button" variant="outline" onClick={handleBack} className="h-8 px-4">
+                取消
+              </Button>
+              <Button type="submit" className="h-8 px-4" disabled={isUploading}>
+                {isUploading ? "上传中..." : "创建数据集"}
+              </Button>
+            </div>
           </div>
         </form>
 

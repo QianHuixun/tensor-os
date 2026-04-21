@@ -22,8 +22,8 @@ export function BasicInfoCard() {
   }
 
   return (
-    <Card>
-      <CardContent className="pt-6">
+    <Card className="gap-0 py-0">
+      <CardContent className="p-4">
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="datasetName">
@@ -51,7 +51,7 @@ export function BasicInfoCard() {
               placeholder="请输入描述,如数据集的用途、简介等"
               value={description}
               onChange={(e) => handleDescriptionChange(e.target.value)}
-              className="w-full min-h-[100px] px-3 py-2 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+              className="min-h-[100px] w-full resize-y px-3 py-2 outline-none focus:border-[#155db8] focus:ring-3 focus:ring-[#155db8]/15"
               rows={4}
             />
           </Field>
