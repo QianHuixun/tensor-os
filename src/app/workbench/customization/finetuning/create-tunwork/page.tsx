@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Zap, RotateCw, Plus, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react"
+import { ArrowLeft, Zap, RotateCw, Plus, ChevronDown, ChevronUp, SlidersHorizontal, Sliders } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/src/components/ui/card"
 import { Input } from "@/src/components/ui/input"
@@ -20,6 +20,7 @@ import { useState, useEffect, useRef } from "react"
 import { useModelStore } from "@/src/lib/stores/model/model.store"
 import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
 import { useDatasetVersionStore } from "@/src/lib/stores/dataset/dataset-version.store"
+import { useFineTuningStore } from "@/src/lib/stores/finetuning/finetuning.store"
 import { DatasetVersionSelector, type SelectedDatasetVersion } from "./components/DatasetVersionSelector"
 
 
@@ -145,6 +146,7 @@ const DEFAULT_TRAINING_FORM: CreateTrainingTaskForm = {
     trainingType: "sft",
     modelSource: "custom",
     selectedModel: "",
+    selectedModelId: "",
     trainingMethod: "efficient",
     parameters: {
         batch_size: 4,
@@ -176,11 +178,15 @@ export default function CreateTunworkPage() {
     const [isParamConfigExpanded, setIsParamConfigExpanded] = useState(true)
     const [trainingSelected, setTrainingSelected] = useState<SelectedDatasetVersion[]>([])
     const [validationSelected, setValidationSelected] = useState<SelectedDatasetVersion[]>([])
+    const [formError, setFormError] = useState("")
     const modelDropdownRef = useRef<HTMLDivElement>(null)
 
     const { models, fetchModels } = useModelStore()
     const { datasets, fetchDatasets } = useDatasetStore()
     const { versions, fetchVersions } = useDatasetVersionStore()
+    const createTask = useFineTuningStore((state) => state.createTask)
+    const isSubmitting = useFineTuningStore((state) => state.isSubmitting)
+    const submitError = useFineTuningStore((state) => state.error)
 
     useEffect(() => {
         fetchModels()
@@ -270,38 +276,79 @@ export default function CreateTunworkPage() {
         }))
     }
 
-    const handleSubmit = () => {
-        // TODO: 接入后端接口创建调优任务
-        // 目前仅保留占位实现，创建成功后返回调优任务列表
-        console.log("create tuning task payload", formState)
-        router.push("/workbench/customization/finetuning")
+    const validateForm = () => {
+        if (!formState.taskName.trim()) return "请输入任务名称"
+        if (!isSftActive) return "请选择训练方式"
+        if (!formState.selectedModelId) return "请选择基础模型"
+        if (trainingSelected.length === 0) return "请选择训练集"
+        if (formState.validationSetType === "auto" && (formState.validationSplitPercent < 1 || formState.validationSplitPercent > 50)) {
+            return "验证集自动切分比例需在 1-50 之间"
+        }
+        if (formState.validationSetType === "manual" && validationSelected.length === 0) {
+            return "请选择验证集数据集"
+        }
+        if (!formState.modelName.trim()) return "请输入模型名称"
+        return ""
+    }
+
+    const handleSubmit = async () => {
+        const error = validateForm()
+        setFormError(error)
+        if (error) return
+
+        try {
+            const task = await createTask({
+                taskName: formState.taskName.trim(),
+                trainingType: formState.trainingType,
+                modelSource: formState.modelSource,
+                selectedModelId: formState.selectedModelId ?? "",
+                trainingMethod: formState.trainingMethod,
+                parameters: formState.parameters,
+                trainingDatasets: trainingSelected,
+                validationSetType: formState.validationSetType,
+                validationSplitPercent: formState.validationSetType === "auto"
+                    ? formState.validationSplitPercent
+                    : undefined,
+                validationDatasets: formState.validationSetType === "manual"
+                    ? validationSelected
+                    : undefined,
+                outputModelName: formState.modelName.trim(),
+            })
+            router.push(`/workbench/customization/finetuning/${task.id}`)
+        } catch (error) {
+            setFormError(error instanceof Error ? error.message : "创建调优任务失败")
+        }
     }
 
     return (
-        <div className="space-y-6 p-6">
+        <div className="console-page">
+          <div className="console-shell-wide space-y-5">
             {/* 顶部返回和标题区域 */}
-            <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
+            <div className="console-header">
+                <div className="flex items-start gap-3">
                     <Button
                         variant="ghost"
-                        size="icon"
-                        className="rounded-full"
+                        size="icon-sm"
                         onClick={() => router.back()}
+                        aria-label="返回"
                     >
-                        <ArrowLeft className="h-5 w-5" />
+                        <ArrowLeft className="size-4" />
                     </Button>
+                    <div className="console-icon">
+                        <Sliders className="size-4" />
+                    </div>
                     <div>
-                        <h1 className="text-2xl font-bold">创建调优任务</h1>
-                        <p className="text-sm text-muted-foreground">
-                            配置训练数据、基础模型与参数,创建新的精调任务
+                        <h1 className="console-title">创建调优任务</h1>
+                        <p className="console-description">
+                            配置训练数据、基础模型与参数，创建新的精调任务。
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-5">
                 {/* 基本信息 */}
-                <Card>
+                <Card className="gap-0 py-4">
                     <CardHeader>
                         <CardTitle className="text-lg">基本信息</CardTitle>
                         <CardDescription className="text-xs">
@@ -310,7 +357,7 @@ export default function CreateTunworkPage() {
                     </CardHeader>
                     <CardContent>
                         <FieldGroup>
-                            <Field className="w-150">
+                            <Field className="max-w-2xl">
                                 <div className="flex items-center justify-between">
                                     <FieldLabel>任务名称</FieldLabel>
                                     <span className="text-xs text-muted-foreground">
@@ -328,7 +375,7 @@ export default function CreateTunworkPage() {
                 </Card>
 
                 {/* 训练配置 */}
-                <Card>
+                <Card className="gap-0 py-4">
                     <CardHeader>
                         <CardTitle className="text-lg">训练配置</CardTitle>
                         <CardDescription className="text-xs">
@@ -345,31 +392,31 @@ export default function CreateTunworkPage() {
                                     aria-pressed={isSftActive}
                                     onClick={handleToggleSft}
                                     className={[
-                                        "flex flex-col items-start justify-between rounded-xl border p-4 text-left transition",
+                                        "console-choice flex flex-col items-start justify-between p-4 text-left transition",
                                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                         isSftActive
-                                            ? "border-primary bg-primary/5 shadow-sm"
-                                            : "border-border hover:border-primary/70 hover:bg-muted/40",
+                                            ? "console-choice-active"
+                                            : "hover:border-[#8bb8f4] hover:bg-[#f8fbff]",
                                     ].join(" ")}
                                 >
                                     <div className="flex items-center justify-between w-full mb-2">
                                         <div className="flex items-center gap-2">
-                                            <Zap className="h-4 w-4 text-primary" />
-                                            <span className="text-sm font-medium">SFT 微调训练</span>
+                                            <Zap className="size-4 text-[#155db8]" />
+                                            <span className="text-[13px] font-medium text-[#171c26]">SFT 微调训练</span>
                                         </div>
                                         {isSftActive ? (
-                                            <span className="text-xs font-medium text-primary">已选中</span>
+                                            <span className="text-xs font-medium text-[#155db8]">已选中</span>
                                         ) : (
-                                            <span className="text-xs text-muted-foreground">点击选择</span>
+                                            <span className="text-xs text-[#697386]">点击选择</span>
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                    <p className="text-xs leading-relaxed text-[#697386]">
                                         有监督微调,增强模型指令跟随的能力,提供全参数和高效训练方式,适用于大多数对话任务。
                                     </p>
                                 </button>
                             </div>
                             {isSftActive && (
-                                <p className="mt-3 text-xs text-primary">
+                                <p className="mt-3 text-xs text-[#155db8]">
                                     已选择 SFT 微调训练, 可在后续步骤中继续完善训练参数配置。
                                 </p>
                             )}
@@ -379,14 +426,14 @@ export default function CreateTunworkPage() {
                         <section aria-label="选择模型与训练方法">
                             <h2 className="mb-3 text-sm font-medium text-foreground">选择模型</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="rounded-xl border border-primary bg-primary/5 p-4">
+                                <div className="console-choice-active rounded-[6px] p-4">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-sm font-medium text-foreground">自定义模型</span>
-                                        <span className="text-[11px] text-primary">
+                                        <span className="text-[13px] font-medium text-[#171c26]">自定义模型</span>
+                                        <span className="text-[11px] text-[#155db8]">
                                             当前仅支持
                                         </span>
                                     </div>
-                                    <p className="text-xs text-muted-foreground leading-relaxed mb-3">
+                                    <p className="mb-3 text-xs leading-relaxed text-[#697386]">
                                         从模型仓库中选择已上传或训练完成的自定义模型作为基础模型,后续将基于该模型进行 SFT 微调。
                                     </p>
                                     <div className="relative flex items-center gap-3" ref={modelDropdownRef}>
@@ -402,13 +449,13 @@ export default function CreateTunworkPage() {
                                             size="sm"
                                             onClick={() => setIsModelDropdownOpen((prev) => !prev)}
                                         >
-                                            <ChevronDown className="mr-1 h-4 w-4" />
+                                            <ChevronDown className="mr-1 size-3.5" />
                                             选择模型
                                         </Button>
                                         {isModelDropdownOpen && (
-                                            <div className="absolute left-0 top-full mt-1 z-20 w-full max-h-52 overflow-y-auto rounded-md border bg-white shadow-lg">
+                                            <div className="absolute left-0 top-full z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-[6px] border border-[#e6eaf0] bg-white shadow-lg">
                                                 {models.length === 0 ? (
-                                                    <div className="px-4 py-3 text-sm text-muted-foreground">
+                                                    <div className="px-4 py-3 text-[13px] text-[#697386]">
                                                         暂无可用模型
                                                     </div>
                                                 ) : (
@@ -417,15 +464,16 @@ export default function CreateTunworkPage() {
                                                             key={model.id}
                                                             type="button"
                                                             className={[
-                                                                "w-full text-left px-4 py-2 text-sm hover:bg-muted/30 transition-colors",
+                                                                "w-full px-4 py-2 text-left text-[13px] transition-colors hover:bg-[#eef4ff]",
                                                                 formState.selectedModel === model.name
-                                                                    ? "bg-primary/10 text-primary font-medium"
-                                                                    : "text-foreground",
+                                                                    ? "bg-[#eef4ff] font-medium text-[#155db8]"
+                                                                    : "text-[#4f5b6f]",
                                                             ].join(" ")}
                                                             onClick={() => {
                                                                 setFormState((prev) => ({
                                                                     ...prev,
                                                                     selectedModel: model.name,
+                                                                    selectedModelId: model.id,
                                                                 }))
                                                                 setIsModelDropdownOpen(false)
                                                             }}
@@ -469,14 +517,14 @@ export default function CreateTunworkPage() {
                                                     "inline-flex min-w-[140px] items-center gap-2 rounded-full border px-4 py-2 text-sm transition",
                                                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                                     isActive
-                                                        ? "border-primary bg-primary/5 text-primary"
-                                                        : "border-border text-muted-foreground hover:border-primary/70 hover:text-foreground",
+                                                        ? "border-[#8bb8f4] bg-[#eef4ff] text-[#155db8]"
+                                                        : "border-[#dfe5ee] text-[#697386] hover:border-[#8bb8f4] hover:text-[#171c26]",
                                                 ].join(" ")}
                                             >
                                                 <span
                                                     className={[
                                                         "inline-flex h-3 w-3 items-center justify-center rounded-full border",
-                                                        isActive ? "border-primary bg-primary" : "border-muted-foreground/40",
+                                                        isActive ? "border-[#155db8] bg-[#155db8]" : "border-[#8b95a6]/40",
                                                     ].join(" ")}
                                                     aria-hidden="true"
                                                 />
@@ -487,11 +535,11 @@ export default function CreateTunworkPage() {
                                 </div>
                                 {formState.selectedModel && (
                                     formState.trainingMethod === "efficient" ? (
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-[#697386]">
                                             当前选择: 高效训练, 仅对部分参数进行更新, 资源占用更低, 适合多数场景。
                                         </p>
                                     ) : (
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-[#697386]">
                                             当前选择: 全参训练, 对基础模型全部参数进行更新, 需要更高算力资源。
                                         </p>
                                     )
@@ -503,30 +551,30 @@ export default function CreateTunworkPage() {
                                 <div className="mt-6">
                                     <div className="flex items-center justify-between mb-3">
                                         <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
-                                            <SlidersHorizontal className="h-4 w-4" />
+                                            <SlidersHorizontal className="size-4" />
                                             参数配置
                                         </h3>
                                         <button
                                             type="button"
                                             onClick={handleResetParameters}
-                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                            className="flex items-center gap-1 text-xs text-[#697386] transition-colors hover:text-[#171c26]"
                                         >
-                                            <RotateCw className="h-3 w-3" />
+                                            <RotateCw className="size-3" />
                                             恢复默认配置
                                         </button>
                                     </div>
 
                                     {isParamConfigExpanded && (
-                                        <div className="rounded-lg border overflow-hidden">
+                                        <div className="overflow-hidden rounded-[6px] border border-[#e6eaf0]">
                                             <table className="w-full text-sm">
                                                 <thead>
-                                                    <tr className="bg-muted/40 border-b">
-                                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-[180px]">参数名称</th>
-                                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground w-[260px]">配置</th>
-                                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">说明</th>
+                                                    <tr className="border-b border-[#e6eaf0] bg-[#f8fafc]">
+                                                        <th className="w-[180px] px-4 py-2.5 text-left text-xs font-medium text-[#4f5b6f]">参数名称</th>
+                                                        <th className="w-[260px] px-4 py-2.5 text-left text-xs font-medium text-[#4f5b6f]">配置</th>
+                                                        <th className="px-4 py-2.5 text-left text-xs font-medium text-[#4f5b6f]">说明</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y">
+                                                <tbody className="divide-y divide-[#edf1f6]">
                                                     {PARAMETER_FIELD_CONFIGS
                                                         .filter(field =>
                                                             !field.onlyForEfficient || formState.trainingMethod === "efficient"
@@ -534,18 +582,18 @@ export default function CreateTunworkPage() {
                                                         .map((field) => {
                                                         const value = formState.parameters[field.key]
                                                         return (
-                                                            <tr key={field.key} className="hover:bg-muted/20">
+                                                            <tr key={field.key} className="hover:bg-[#f8fbff]">
                                                                 <td className="px-4 py-3">
-                                                                    <code className="text-xs font-mono text-foreground/80">{field.label}</code>
+                                                                    <code className="font-mono text-xs text-[#4f5b6f]">{field.label}</code>
                                                                 </td>
                                                                 <td className="px-4 py-3">
                                                                     {!field.editable ? (
-                                                                        <span className="text-sm text-foreground/70">{String(value)}</span>
+                                                                        <span className="text-[13px] text-[#4f5b6f]">{String(value)}</span>
                                                                     ) : field.inputType === "select" ? (
                                                                         <select
                                                                             value={String(value)}
                                                                             onChange={(e) => handleParameterChange(field.key, e.target.value)}
-                                                                            className="h-8 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                                                                            className="h-8 rounded-[4px] border border-[#dfe5ee] bg-white px-2 text-[13px] focus:outline-none focus:ring-3 focus:ring-[#155db8]/15"
                                                                         >
                                                                             {field.selectOptions?.map((opt) => (
                                                                                 <option key={opt} value={opt}>{opt}</option>
@@ -555,7 +603,7 @@ export default function CreateTunworkPage() {
                                                                         <div className="flex items-center gap-2">
                                                                             <Input
                                                                                 type={field.inputType === "number" ? "number" : "text"}
-                                                                                className="h-8 w-24 text-sm"
+                                                                                className="h-8 w-24 text-[13px]"
                                                                                 value={String(value)}
                                                                                 min={field.min}
                                                                                 max={field.max}
@@ -568,13 +616,13 @@ export default function CreateTunworkPage() {
                                                                                 }}
                                                                             />
                                                                             {field.range && (
-                                                                                <span className="text-xs text-muted-foreground whitespace-nowrap">{field.range}</span>
+                                                                                <span className="whitespace-nowrap text-xs text-[#697386]">{field.range}</span>
                                                                             )}
                                                                         </div>
                                                                     )}
                                                                 </td>
                                                                 <td className="px-4 py-3">
-                                                                    <span className="text-xs text-muted-foreground line-clamp-2">{field.description}</span>
+                                                                    <span className="line-clamp-2 text-xs text-[#697386]">{field.description}</span>
                                                                 </td>
                                                             </tr>
                                                         )
@@ -587,11 +635,11 @@ export default function CreateTunworkPage() {
                                     <button
                                         type="button"
                                         onClick={() => setIsParamConfigExpanded((prev) => !prev)}
-                                        className="mt-2 flex items-center gap-1 text-xs text-primary hover:underline"
+                                        className="mt-2 flex items-center gap-1 text-xs text-[#155db8] hover:underline"
                                     >
                                         {isParamConfigExpanded
-                                            ? <><ChevronUp className="h-3 w-3" />收起配置</>
-                                            : <><ChevronDown className="h-3 w-3" />展开配置</>
+                                            ? <><ChevronUp className="size-3" />收起配置</>
+                                            : <><ChevronDown className="size-3" />展开配置</>
                                         }
                                     </button>
                                 </div>
@@ -601,7 +649,7 @@ export default function CreateTunworkPage() {
                 </Card>
 
                 {/* 数据配置 */}
-                <Card>
+                <Card className="gap-0 py-4">
                     <CardHeader>
                         <CardTitle className="text-lg">数据配置</CardTitle>
                         <CardDescription className="text-xs">
@@ -627,19 +675,19 @@ export default function CreateTunworkPage() {
                                         type="button"
                                         variant="outline"
                                         size="icon"
-                                        className="h-9 w-9 rounded-full"
+                                        className="size-8"
                                         onClick={() => { fetchDatasets(); fetchVersions() }}
                                     >
-                                        <RotateCw className="h-4 w-4" />
+                                        <RotateCw className="size-3.5" />
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        className="text-primary"
+                                        className="text-[#155db8]"
                                         onClick={() => router.push("/workbench/datamanagement/dataset/create-dataset")}
                                     >
-                                        <Plus className="mr-1 h-4 w-4" />
+                                        <Plus className="mr-1 size-3.5" />
                                         新增数据集
                                     </Button>
                                 </div>
@@ -668,14 +716,14 @@ export default function CreateTunworkPage() {
                                                 "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition",
                                                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                                 isActive
-                                                    ? "border-primary bg-primary/5 text-primary"
-                                                    : "border-border text-muted-foreground hover:border-primary/70 hover:text-foreground",
+                                                    ? "border-[#8bb8f4] bg-[#eef4ff] text-[#155db8]"
+                                                    : "border-[#dfe5ee] text-[#697386] hover:border-[#8bb8f4] hover:text-[#171c26]",
                                             ].join(" ")}
                                         >
                                             <span
                                                 className={[
                                                     "inline-flex h-3 w-3 items-center justify-center rounded-full border",
-                                                    isActive ? "border-primary bg-primary" : "border-muted-foreground/40",
+                                                    isActive ? "border-[#155db8] bg-[#155db8]" : "border-[#8b95a6]/40",
                                                 ].join(" ")}
                                                 aria-hidden="true"
                                             />
@@ -716,7 +764,7 @@ export default function CreateTunworkPage() {
                 </Card>
 
                 {/* 训练产出 */}
-                <Card>
+                <Card className="gap-0 py-4">
                     <CardHeader>
                         <CardTitle className="text-lg">训练产出</CardTitle>
                         <CardDescription className="text-xs">
@@ -727,7 +775,7 @@ export default function CreateTunworkPage() {
                         {/* 模型名称 */}
                         <section aria-label="模型名称">
                             <FieldGroup>
-                                <Field className="w-150">
+                            <Field className="max-w-2xl">
                                     <div className="flex items-center justify-between">
                                         <FieldLabel>模型名称</FieldLabel>
                                         <span className="text-xs text-muted-foreground">
@@ -746,21 +794,32 @@ export default function CreateTunworkPage() {
                 </Card>
 
                 {/* 操作按钮 */}
-                <div className="flex items-center justify-end gap-3">
+                <div className="console-actionbar">
+                  <div className="flex items-center justify-end gap-3 md:ml-auto">
+                    {(formError || submitError) && (
+                        <span className="text-[13px] text-destructive">
+                            {formError || submitError}
+                        </span>
+                    )}
                     <Button
                         variant="outline"
                         onClick={() => router.push("/workbench/customization/finetuning")}
+                        className="h-8 px-4"
+                        disabled={isSubmitting}
                     >
                         取消
                     </Button>
                     <Button
-                        className="bg-primary hover:bg-primary/90"
+                        className="h-8 px-4"
                         onClick={handleSubmit}
+                        disabled={isSubmitting}
                     >
-                        开始训练
+                        {isSubmitting ? "创建中..." : "开始训练"}
                     </Button>
+                  </div>
                 </div>
             </div>
+          </div>
         </div>
     )
 }

@@ -100,27 +100,42 @@ export default function ModelCardPage() {
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="bg-card-background">
-        <SimpleCard
-          modelName={model?.name || "模型名称"}
-          createTime={model ? new Date(model.createdAt).toLocaleString() : "2026-01-27 10:00:00"}
-        />
-      </div>
+    <div className="console-page">
+      <div className="console-shell-wide space-y-5">
+        <div className="console-header">
+          <div className="space-y-2">
+            <div className="console-title-row">
+              <div className="console-icon">
+                <FileText className="size-4" />
+              </div>
+              <h1 className="console-title">{model?.name || "模型名称"}</h1>
+            </div>
+            <p className="console-description">
+              {model ? new Date(model.createdAt).toLocaleString() : "加载模型详情中"}
+            </p>
+          </div>
+        </div>
 
-      <div className="w-full h-20 rounded-md flex items-center gap-10">
+        <div className="max-w-sm">
+          <SimpleCard
+            modelName={model?.name || "模型名称"}
+            createTime={model ? new Date(model.createdAt).toLocaleString() : "加载中"}
+          />
+        </div>
+
+      <div className="console-panel flex h-12 items-center gap-6 px-4">
         <button
           onClick={() => setActiveTab("introduction")}
-          className={`text-lg font-medium w-25 h-10 text-center px-2 transition-colors ${
-            activeTab === "introduction" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
+          className={`h-full border-b-2 px-2 text-[13px] font-medium transition-colors ${
+            activeTab === "introduction" ? "border-[#155db8] text-[#155db8]" : "border-transparent text-[#697386] hover:text-[#171c26]"
           }`}
         >
           模型介绍
         </button>
         <button
           onClick={() => setActiveTab("files")}
-          className={`text-lg font-medium w-25 h-10 text-center px-2 transition-colors ${
-            activeTab === "files" ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-foreground"
+          className={`h-full border-b-2 px-2 text-[13px] font-medium transition-colors ${
+            activeTab === "files" ? "border-[#155db8] text-[#155db8]" : "border-transparent text-[#697386] hover:text-[#171c26]"
           }`}
         >
           模型文件
@@ -128,28 +143,28 @@ export default function ModelCardPage() {
       </div>
 
       {model && model.uploadType === "link" && model.giteaRepo && (
-        <div className="w-full px-2 py-3 bg-white flex items-center justify-between">
+        <div className="console-actionbar">
           <div className="flex items-center gap-4">
             <div className="relative">
               <button
                 onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 border rounded-md bg-white hover:bg-muted/30 text-sm font-medium"
+                className="flex h-8 items-center gap-2 rounded-[4px] border border-[#dfe5ee] bg-white px-3 text-[13px] font-medium text-[#4f5b6f] hover:bg-[#eef4ff]"
               >
-                <GitBranch className="h-4 w-4 text-muted-foreground" />
+                <GitBranch className="size-3.5 text-[#697386]" />
                 <span>{selectedBranch}</span>
-                <ChevronDownIcon className="h-4 w-4 text-muted-foreground" />
+                <ChevronDownIcon className="size-3.5 text-[#697386]" />
               </button>
 
               {isBranchDropdownOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setIsBranchDropdownOpen(false)} />
-                  <div className="absolute top-full left-0 mt-1 bg-white border rounded-md shadow-lg z-20 min-w-[200px] max-h-60 overflow-y-auto">
+                  <div className="absolute top-full left-0 z-20 mt-1 max-h-60 min-w-[200px] overflow-y-auto rounded-[6px] border border-[#e6eaf0] bg-white shadow-lg">
                     {branches.map((branch) => (
                       <button
                         key={branch.name}
                         onClick={() => handleBranchChange(branch.name)}
-                        className={`w-full text-left px-4 py-2 text-sm hover:bg-muted/30 ${
-                          selectedBranch === branch.name ? "bg-primary/10 text-primary" : ""
+                        className={`w-full px-4 py-2 text-left text-[13px] hover:bg-[#eef4ff] ${
+                          selectedBranch === branch.name ? "bg-[#eef4ff] text-[#155db8]" : "text-[#4f5b6f]"
                         }`}
                       >
                         {branch.name}
@@ -163,15 +178,15 @@ export default function ModelCardPage() {
 
           <button
             onClick={handleOpenCommitsDialog}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/30 rounded-md"
+            className="flex h-8 items-center gap-2 rounded-[4px] px-3 text-[13px] text-[#697386] hover:bg-[#eef4ff] hover:text-[#155db8]"
           >
-            <GitCommit className="h-4 w-4" />
+            <GitCommit className="size-3.5" />
             <span>{commitCount}条提交</span>
           </button>
         </div>
       )}
 
-      <div className="w-full rounded-md mt-4">
+      <div className="w-full rounded-md">
         {activeTab === "introduction" && (
           <div className="space-y-6">
             {isLoadingReadme ? (
@@ -180,7 +195,7 @@ export default function ModelCardPage() {
                 <span className="ml-2 text-sm text-muted-foreground">加载中...</span>
               </div>
             ) : readmeContent ? (
-              <div className="border rounded-lg bg-white p-6">
+              <div className="console-panel p-6">
                 <div className="prose prose-sm max-w-none">
                   <ReactMarkdown rehypePlugins={[rehypeRaw, rehypeHighlight]} components={markdownComponents}>
                     {readmeContent}
@@ -188,9 +203,9 @@ export default function ModelCardPage() {
                 </div>
               </div>
             ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <FileText className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
-                <p>未找到 README.md 文件</p>
+              <div className="console-panel py-12 text-center text-[#697386]">
+                <FileText className="mx-auto mb-3 size-12 text-[#8b95a6]" />
+                <p className="text-[13px]">未找到 README.md 文件</p>
               </div>
             )}
           </div>
@@ -198,28 +213,28 @@ export default function ModelCardPage() {
 
         {activeTab === "files" && (
           <div className="space-y-4">
-            <div className="border rounded-lg bg-white overflow-hidden">
+            <div className="console-panel overflow-hidden">
               {fileList.length > 0 ? (
-                <div className="divide-y">
+                <div className="divide-y divide-[#edf1f6]">
                   {fileList.map((file, index) => (
                     <div
                       key={file.fileKey || index}
-                      className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                      className="flex items-center justify-between p-4 transition-colors hover:bg-[#f8fbff]"
                     >
                       <div className="flex items-center gap-3 flex-1 min-w-0">
                         {getFileIcon(file.fileName)}
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-foreground truncate">{file.fileName}</div>
-                          <div className="text-xs text-muted-foreground mt-1">{formatFileSize(file.fileSize)}</div>
+                          <div className="truncate text-[13px] font-medium text-[#171c26]">{file.fileName}</div>
+                          <div className="mt-1 text-xs text-[#697386]">{formatFileSize(file.fileSize)}</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 ml-4">
                         <Button variant="ghost" size="sm" onClick={() => handleOpenDetail(file)}>
-                          <Info className="h-4 w-4 mr-1" />
+                          <Info className="mr-1 size-3.5" />
                           详情
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => handleDownload(file.fileUrl, file.fileName)}>
-                            <Download className="h-4 w-4 mr-1" />
+                            <Download className="mr-1 size-3.5" />
                             下载
                           </Button>
                       </div>
@@ -227,9 +242,9 @@ export default function ModelCardPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 text-muted-foreground">
-                  <File className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
-                  <p>暂无文件</p>
+                <div className="py-12 text-center text-[#697386]">
+                  <File className="mx-auto mb-3 size-12 text-[#8b95a6]" />
+                  <p className="text-[13px]">暂无文件</p>
                 </div>
               )}
             </div>
@@ -359,6 +374,7 @@ export default function ModelCardPage() {
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   )
 }

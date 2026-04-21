@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { usePathname } from "next/navigation"
 import { 
   ChevronRight, 
   LayoutDashboard, 
@@ -139,7 +140,12 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Database,
 }
 
+function isActivePath(pathname: string, url: string) {
+  return Boolean(url && url !== "#" && (pathname === url || pathname.startsWith(`${url}/`)))
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pathname = usePathname()
   const { favorites, fetchFavorites } = useFavoritesStore()
 
   // 组件挂载时获取收藏列表
@@ -176,7 +182,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 title: fav.title,
                 url: fav.url,
                 icon: fav.icon ? iconMap[fav.icon] : undefined,
-                isActive: false,
+                isActive: isActivePath(pathname, fav.url),
               }))
             : [
                 {
@@ -187,15 +193,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               ],
         }
       }
-      return item
+      return {
+        ...item,
+        items: item.items.map((navItem) => ({
+          ...navItem,
+          isActive: isActivePath(pathname, navItem.url),
+        })),
+      }
     })
-  }, [favorites])
+  }, [favorites, pathname])
 
   return (
-    <Sidebar {...props}>
-      <SidebarHeader>
+    <Sidebar {...props} className="border-r border-[#e6eaf0] bg-white">
+      <SidebarHeader className="h-2 p-0">
       </SidebarHeader>
-      <SidebarContent className="gap-0">
+      <SidebarContent className="gap-1 bg-white px-2 py-3">
         {/* We create a collapsible SidebarGroup for each parent. */}
         {navMain.map((item) => (
           <Collapsible
@@ -205,27 +217,30 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             onOpenChange={(open) => handleOpenChange(item.title, open)}
             className="group/collapsible"
           >
-            <SidebarGroup>
+            <SidebarGroup className="px-0 py-0.5">
               <SidebarGroupLabel
                 asChild
-                className="group/label text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-base font-normal"
+                className="group/label h-8 rounded-[4px] px-2 text-[13px] font-medium text-[#2f3747] hover:bg-[#eef4ff] hover:text-[#1f2937] [&>svg]:size-3.5"
               >
                 <CollapsibleTrigger>
                   {item.title}{" "}
-                  <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                  <ChevronRight className="ml-auto text-[#8b95a6] transition-transform group-data-[state=open]/collapsible:rotate-90" />
                 </CollapsibleTrigger>
               </SidebarGroupLabel>
               <CollapsibleContent>
-                <SidebarGroupContent>
-                  <SidebarMenu>
+                <SidebarGroupContent className="mt-0.5 pl-3">
+                  <SidebarMenu className="gap-0.5">
                     {item.items.map((navItem) => {
                       const Icon = navItem.icon
                       // 跳过空项和占位项
                       if (!navItem.title || navItem.title === "暂无收藏" || !navItem.url || navItem.url === "#") {
                         return (
                           <SidebarMenuItem key={navItem.title || "empty"}>
-                            <SidebarMenuButton asChild disabled>
-                              <span className="flex items-center gap-2 text-xl text-muted-foreground">
+                            <SidebarMenuButton
+                              disabled
+                              className="h-7 rounded-[4px] px-2 text-[13px] font-normal text-[#9aa4b2]"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
                                 {navItem.title}
                               </span>
                             </SidebarMenuButton>
@@ -246,18 +261,22 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       }
 
                       return (
-                        <SidebarMenuItem key={navItem.title}>
+                        <SidebarMenuItem key={navItem.title} className="group/item">
                           <SidebarMenuButton 
                             asChild 
                             isActive={navItem.isActive}
-                            className="group/item"
+                            tooltip={navItem.title}
+                            className="h-7 rounded-[4px] px-2 pr-8 text-[13px] font-normal text-[#4f5b6f] hover:bg-[#eef4ff] hover:text-[#1f2937] data-[active=true]:bg-[#e8f1ff] data-[active=true]:font-medium data-[active=true]:text-[#155db8]"
                           >
-                            <a href={navItem.url} className="flex items-center gap-2 text-xl font-bold w-full">
-                              {Icon && <Icon className="h-5 w-5" />}
-                              <span className="flex-1">{navItem.title}</span>
-                              <FavoriteButton item={favoriteItem} />
+                            <a href={navItem.url} className="flex min-w-0 items-center gap-2">
+                              {Icon && <Icon className="size-3.5 shrink-0 text-current opacity-75" />}
+                              <span className="min-w-0 flex-1 truncate">{navItem.title}</span>
                             </a>
                           </SidebarMenuButton>
+                          <FavoriteButton
+                            item={favoriteItem}
+                            className="absolute right-1 top-1/2 -translate-y-1/2 text-[#6f7a8c] hover:bg-[#dbeafe]"
+                          />
                         </SidebarMenuItem>
                       )
                     })}
@@ -272,4 +291,3 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </Sidebar>
   )
 }
-

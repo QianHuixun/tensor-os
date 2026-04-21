@@ -311,6 +311,8 @@ export const modelRepo = pgTable("model_repo", {
   uploadMode: text("upload_mode"), // "file" | "folder"
   files: jsonb("files"), // 存储文件数组，用于文件夹上传
   giteaRepo: jsonb("gitea_repo"),
+  fineTuningTaskId: text("fine_tuning_task_id"),
+  metadata: jsonb("metadata"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -367,5 +369,73 @@ export const datasetVersionsRelations = relations(datasetVersions, ({ one }) => 
   dataset: one(datasets, {
     fields: [datasetVersions.datasetId],
     references: [datasets.id],
+  }),
+}));
+
+export const fineTuningTasks = pgTable(
+  "fine_tuning_tasks",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("pending"),
+    trainingType: text("training_type").notNull().default("sft"),
+    modelSource: text("model_source").notNull().default("custom"),
+    baseModelId: text("base_model_id").notNull(),
+    baseModelSnapshot: jsonb("base_model_snapshot").notNull(),
+    trainingMethod: text("training_method").notNull(),
+    parameters: jsonb("parameters").notNull(),
+    trainingDatasets: jsonb("training_datasets").notNull(),
+    validationSetType: text("validation_set_type").notNull(),
+    validationSplitPercent: integer("validation_split_percent"),
+    validationDatasets: jsonb("validation_datasets"),
+    outputModelName: text("output_model_name").notNull(),
+    artifactModelId: text("artifact_model_id"),
+    progress: integer("progress").notNull().default(0),
+    runnerType: text("runner_type").notNull().default("mock"),
+    runnerJobId: text("runner_job_id"),
+    errorMessage: text("error_message"),
+    createdBy: text("created_by").notNull(),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("fine_tuning_tasks_status_idx").on(table.status),
+    index("fine_tuning_tasks_createdBy_idx").on(table.createdBy),
+    index("fine_tuning_tasks_createdAt_idx").on(table.createdAt),
+  ],
+);
+
+export const fineTuningLogs = pgTable(
+  "fine_tuning_logs",
+  {
+    id: text("id").primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => fineTuningTasks.id, { onDelete: "cascade" }),
+    level: text("level").notNull().default("info"),
+    message: text("message").notNull(),
+    payload: jsonb("payload"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("fine_tuning_logs_taskId_idx").on(table.taskId),
+    index("fine_tuning_logs_createdAt_idx").on(table.createdAt),
+  ],
+);
+
+export const fineTuningTasksRelations = relations(fineTuningTasks, ({ many }) => ({
+  logs: many(fineTuningLogs),
+}));
+
+export const fineTuningLogsRelations = relations(fineTuningLogs, ({ one }) => ({
+  task: one(fineTuningTasks, {
+    fields: [fineTuningLogs.taskId],
+    references: [fineTuningTasks.id],
   }),
 }));
