@@ -264,3 +264,178 @@ export const accountRelations = relations(account, ({ one }) => ({
     references: [user.id],
   }),
 }));
+
+// 收藏表定义
+export const favorites = pgTable(
+  "favorites",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    icon: text("icon"),
+    category: text("category").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("favorites_userId_idx").on(table.userId),
+    index("favorites_url_idx").on(table.url),
+  ]
+);
+
+export const favoritesRelations = relations(favorites, ({ one }) => ({
+  user: one(user, {
+    fields: [favorites.userId],
+    references: [user.id],
+  }),
+}));
+
+// 模型仓库表定义
+export const modelRepo = pgTable("model_repo", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  fileName: text("file_name").notNull(),
+  fileSize: integer("file_size").notNull().default(0),
+  fileUrl: text("file_url"),
+  fileKey: text("file_key"),
+  status: text("status").notNull().default("已上传"),
+  baseModel: text("base_model").notNull().default("-"),
+  source: text("source").notNull(),
+  uploadType: text("upload_type").notNull(), // "local" | "link"
+  uploadMode: text("upload_mode"), // "file" | "folder"
+  files: jsonb("files"), // 存储文件数组，用于文件夹上传
+  giteaRepo: jsonb("gitea_repo"),
+  fineTuningTaskId: text("fine_tuning_task_id"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const datasets = pgTable("datasets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  dataFormat: text("data_format").notNull(),
+  latestVersion: text("latest_version").notNull(),
+  dataVolume: integer("data_volume").notNull().default(0),
+  updateTime: text("update_time").notNull(),
+  createTime: text("create_time").notNull(),
+  creator: text("creator").notNull(),
+  description: text("description").notNull().default(""),
+  files: jsonb("files"),
+  uploadType: text("upload_type"),
+  publicLink: text("public_link"),
+  giteaRepo: jsonb("gitea_repo"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+export const datasetVersions = pgTable(
+  "dataset_versions",
+  {
+    id: text("id").primaryKey(),
+    datasetId: text("dataset_id")
+      .notNull()
+      .references(() => datasets.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+    description: text("description").notNull().default(""),
+    files: jsonb("files"),
+    uploadType: text("upload_type").notNull(),
+    publicLink: text("public_link"),
+    commitHash: text("commit_hash"),
+    createTime: text("create_time").notNull(),
+    updateTime: text("update_time"),
+    giteaRepo: jsonb("gitea_repo"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("dataset_versions_datasetId_idx").on(table.datasetId),
+    index("dataset_versions_version_idx").on(table.version),
+  ],
+);
+
+export const datasetsRelations = relations(datasets, ({ many }) => ({
+  versions: many(datasetVersions),
+}));
+
+export const datasetVersionsRelations = relations(datasetVersions, ({ one }) => ({
+  dataset: one(datasets, {
+    fields: [datasetVersions.datasetId],
+    references: [datasets.id],
+  }),
+}));
+
+export const fineTuningTasks = pgTable(
+  "fine_tuning_tasks",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("pending"),
+    trainingType: text("training_type").notNull().default("sft"),
+    modelSource: text("model_source").notNull().default("custom"),
+    baseModelId: text("base_model_id").notNull(),
+    baseModelSnapshot: jsonb("base_model_snapshot").notNull(),
+    trainingMethod: text("training_method").notNull(),
+    parameters: jsonb("parameters").notNull(),
+    trainingDatasets: jsonb("training_datasets").notNull(),
+    validationSetType: text("validation_set_type").notNull(),
+    validationSplitPercent: integer("validation_split_percent"),
+    validationDatasets: jsonb("validation_datasets"),
+    outputModelName: text("output_model_name").notNull(),
+    artifactModelId: text("artifact_model_id"),
+    progress: integer("progress").notNull().default(0),
+    runnerType: text("runner_type").notNull().default("mock"),
+    runnerJobId: text("runner_job_id"),
+    errorMessage: text("error_message"),
+    createdBy: text("created_by").notNull(),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("fine_tuning_tasks_status_idx").on(table.status),
+    index("fine_tuning_tasks_createdBy_idx").on(table.createdBy),
+    index("fine_tuning_tasks_createdAt_idx").on(table.createdAt),
+  ],
+);
+
+export const fineTuningLogs = pgTable(
+  "fine_tuning_logs",
+  {
+    id: text("id").primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => fineTuningTasks.id, { onDelete: "cascade" }),
+    level: text("level").notNull().default("info"),
+    message: text("message").notNull(),
+    payload: jsonb("payload"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("fine_tuning_logs_taskId_idx").on(table.taskId),
+    index("fine_tuning_logs_createdAt_idx").on(table.createdAt),
+  ],
+);
+
+export const fineTuningTasksRelations = relations(fineTuningTasks, ({ many }) => ({
+  logs: many(fineTuningLogs),
+}));
+
+export const fineTuningLogsRelations = relations(fineTuningLogs, ({ one }) => ({
+  task: one(fineTuningTasks, {
+    fields: [fineTuningLogs.taskId],
+    references: [fineTuningTasks.id],
+  }),
+}));

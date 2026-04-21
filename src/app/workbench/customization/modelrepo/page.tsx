@@ -1,298 +1,203 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Upload, Search, FileText, Box, Zap, CheckCircle2 } from "lucide-react"
+import { Upload, Search, FileText, Box, Zap, CheckCircle2, RefreshCw } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card"
 import OutlinedCard from "@/src/components/card"
-import { S3Provider } from "@/src/app/storage/provider/s3"
-import type { StorageConfig } from "@/src/app/storage/types"
 import { useRouter } from "next/navigation"
-import { Model } from "@/src/types"
+import { formatDateTime_year_month_day } from "@/src/lib/utils/formatdatetime"
+import { useModelStore } from "@/src/lib/stores/model/model.store"
 
 export default function ModelRepoPage() {
   const router = useRouter()
   const [showTutorial, setShowTutorial] = useState(true)
-  const [models, setModels] = useState<Model[]>([])
-  
-  useEffect(() => {
-    const loadModels = () => {
-      const storedModels = localStorage.getItem("modelRepo")
-      if(storedModels){
-        try {
-          setModels(JSON.parse(storedModels))
-        } catch (error) {
-          console.error("Failed to parse models from localStorage:", error)
-        }
-      } else {
-        setModels([])
-      }
-    }
-    loadModels()
+  const [isTutorialCollapsed, setIsTutorialCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false
+    return localStorage.getItem("setShowTutorial") === "false"
+  })
+  const [searchQuery, setSearchQuery] = useState("")
 
-    // 监听storage事件，以便在从上传页面返回时自动更新
-    window.addEventListener("storage", loadModels)
-    // 也监听自定义事件（同页面内的更新）
-    window.addEventListener("modelRepoUpdated", loadModels)
-    // 监听页面可见性变化，当页面重新获得焦点时更新
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        loadModels()
-      }
-    }
-    document.addEventListener("visibilitychange", handleVisibilityChange)
-    // 监听页面焦点，当页面重新获得焦点时更新
-    window.addEventListener("focus", loadModels)
+  const models = useModelStore((s) => s.models)
+  const isLoading = useModelStore((s) => s.isLoading)
+  const fetchModels = useModelStore((s) => s.fetchModels)
+  const deleteModel = useModelStore((s) => s.deleteModel)
 
-    return () => {
-      window.removeEventListener("storage", loadModels)
-      window.removeEventListener("modelRepoUpdated", loadModels)
-      document.removeEventListener("visibilitychange", handleVisibilityChange)
-      window.removeEventListener("focus", loadModels)
-    }
-  }, [])
-
-  // 格式化日期时间
-  const formatDateTime = (dateString: string): string => {
-    try {
-      const date = new Date(dateString)
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      return `${year}-${month}-${day}`
-    } catch (error) {
-      return new Date().toISOString().split('T')[0]
-    }
+  const onHideTutorial = () => {
+    setShowTutorial(false)
+    setIsTutorialCollapsed(true)
+    localStorage.setItem("setShowTutorial", "false")
   }
 
-  // 点击模型卡片跳转到详情页
+  useEffect(() => {
+    void fetchModels()
+  }, [fetchModels])
+
   const handleClickModel = (modelId: string) => {
     router.push(`/workbench/customization/modelrepo/${modelId}`)
   }
 
-  // 删除模型
-  const handleDeleteModel = async (modelId: string) => {
-    try {
-      const storedModels = localStorage.getItem("modelRepo")
-      if (!storedModels) {
-        return
-      }
-
-      const models: Model[] = JSON.parse(storedModels)
-      const modelToDelete = models.find((model) => model.id === modelId)
-
-      if (!modelToDelete) {
-        console.warn("未找到要删除的模型")
-        return
-      }
-
-      // 先立即从 UI 中移除，提供即时反馈
-      const updatedModels = models.filter((model) => model.id !== modelId)
-      setModels(updatedModels)
-      localStorage.setItem("modelRepo", JSON.stringify(updatedModels))
-
-      // 如果是本地上传的模型，需要从 S3 删除文件
-      if (modelToDelete.uploadType === "local") {
-        try {
-          // 配置 S3 存储（与上传时使用相同的配置）
-          const storageConfig: StorageConfig = {
-            region: "auto",
-            endpoint: "http://192.168.2.4:9000",
-            accessKeyId: "jcJD6MuKOh9ETydLRXg2",
-            secretAccessKey: "2ewS5UrYAdJTHnz8uMoqLclkpIy1FaVERO7vPx6K",
-            bucketName: "tensor-os-dev",
-          }
-
-          // 创建 S3Provider 实例
-          const s3Provider = new S3Provider(storageConfig)
-          
-          // 如果是文件夹上传，删除所有文件
-          if (modelToDelete.uploadMode === "folder" && modelToDelete.files && modelToDelete.files.length > 0) {
-            // 删除文件夹中的所有文件
-            const deletePromises = modelToDelete.files.map(async (file) => {
-              try {
-                await s3Provider.deleteFile(file.fileKey)
-                console.log("S3 文件删除成功:", file.fileKey)
-                return true
-              } catch (error) {
-                console.error(`删除文件失败 ${file.fileKey}:`, error)
-                return false
-              }
-            })
-            
-            const results = await Promise.all(deletePromises)
-            const successCount = results.filter(r => r).length
-            console.log(`成功删除 ${successCount}/${modelToDelete.files.length} 个文件`)
-          } else if (modelToDelete.fileKey) {
-            // 单个文件上传，删除单个文件
-          await s3Provider.deleteFile(modelToDelete.fileKey)
-          console.log("S3 文件删除成功:", modelToDelete.fileKey)
-          }
-        } catch (s3Error) {
-          console.error("删除 S3 文件失败:", s3Error)
-          // 即使 S3 删除失败，模型记录已经从 UI 中移除了
-          // 可以选择是否提示用户
-        }
-      }
-
-      // 触发更新事件
-      window.dispatchEvent(new Event("modelRepoUpdated"))
-    } catch (error) {
-      console.error("删除模型失败:", error)
-      // 如果删除失败，重新加载模型列表
-      const storedModels = localStorage.getItem("modelRepo")
-      if (storedModels) {
-        try {
-          setModels(JSON.parse(storedModels))
-        } catch (e) {
-          console.error("重新加载模型列表失败:", e)
-        }
-      }
-      alert("删除模型失败，请重试")
-    }
-  }
+  const showTutorialPanel = showTutorial && !isTutorialCollapsed
+  const filteredModels = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase()
+    if (!keyword) return models
+    return models.filter((model) => {
+      return (
+        model.name.toLowerCase().includes(keyword) ||
+        model.id.toLowerCase().includes(keyword) ||
+        model.baseModel?.toLowerCase().includes(keyword)
+      )
+    })
+  }, [models, searchQuery])
 
   return (
-    <div className="space-y-6">
-      {/* 顶部标题区域 */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold">模型仓库</h1>
-           
+    <div className="console-page space-y-5">
+      <div className="border-b border-[#e6eaf0] pb-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-8 items-center justify-center rounded-[6px] border border-[#dbe7f6] bg-[#eef4ff] text-[#155db8]">
+                <Box className="size-4" />
+              </div>
+              <h1 className="text-[22px] font-semibold text-[#171c26]">模型仓库</h1>
+            </div>
+            <p className="max-w-3xl text-[13px] leading-6 text-[#697386]">
+              展示与管理自定义模型资产，支持精调导入、手动上传、版本管理和推理部署。
+            </p>
           </div>
-          {showTutorial && (
+          {showTutorialPanel && (
             <button
-              onClick={() => setShowTutorial(false)}
-              className="text-sm text-blue-600 hover:underline"
+              onClick={onHideTutorial}
+              className="h-8 self-start rounded-[4px] px-2 text-[13px] font-medium text-[#155db8] hover:bg-[#eef4ff]"
             >
               收起教程
             </button>
           )}
         </div>
-        
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          展示与管理您的自定义模型资产。支持从精调任务导入或手动上传模型,提供版本管理、量化压缩、评测、推理部署、增量训练等全链路能力入口
-        </p>
       </div>
 
-  
-      {showTutorial && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">第1步: 添加自定义模型</CardTitle>
-              <CardDescription className="text-xs">
-                支持将平台精调产物导出,或上传TOS 中符合规范的模型文件至模型仓库
+      {showTutorialPanel && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Card className="gap-4 rounded-[6px] border-[#e6eaf0] bg-white py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <CardHeader className="gap-1 px-4">
+              <CardTitle className="text-[15px] text-[#171c26]">第1步 添加模型</CardTitle>
+              <CardDescription className="text-xs leading-5 text-[#697386]">
+                导入精调产物，或上传符合规范的模型文件。
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4">
               <div className="space-y-2">
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <Box className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">精调模型</span>
+                <div className="flex items-center gap-2 rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-2">
+                  <Box className="size-3.5 text-[#155db8]" />
+                  <span className="text-[13px] text-[#334155]">精调模型</span>
                 </div>
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <Upload className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">本地上传模型</span>
+                <div className="flex items-center gap-2 rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-2">
+                  <Upload className="size-3.5 text-[#155db8]" />
+                  <span className="text-[13px] text-[#334155]">本地上传模型</span>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">第2步: 查看模型</CardTitle>
-              <CardDescription className="text-xs">
-                可查看自定义模型的基本信息、可部署版本列表和接入点信息等
+          <Card className="gap-4 rounded-[6px] border-[#e6eaf0] bg-white py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <CardHeader className="gap-1 px-4">
+              <CardTitle className="text-[15px] text-[#171c26]">第2步 查看模型</CardTitle>
+              <CardDescription className="text-xs leading-5 text-[#697386]">
+                查看基本信息、可部署版本和接入点信息。
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4">
               <div className="space-y-2">
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">概览信息</span>
+                <div className="flex items-center gap-2 rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-2">
+                  <FileText className="size-3.5 text-[#155db8]" />
+                  <span className="text-[13px] text-[#334155]">概览信息</span>
                 </div>
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <Zap className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">接入点信息</span>
+                <div className="flex items-center gap-2 rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-2">
+                  <Zap className="size-3.5 text-[#155db8]" />
+                  <span className="text-[13px] text-[#334155]">接入点信息</span>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">第3步: 管理与使用模型</CardTitle>
-              <CardDescription className="text-xs">
-                可对自定义模型进行量化压缩、推理、体验、评测和增量训练等操作
+          <Card className="gap-4 rounded-[6px] border-[#e6eaf0] bg-white py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <CardHeader className="gap-1 px-4">
+              <CardTitle className="text-[15px] text-[#171c26]">第3步 使用模型</CardTitle>
+              <CardDescription className="text-xs leading-5 text-[#697386]">
+                进行体验、评测、推理和增量训练。
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">体验</span>
-                </div>
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">评测</span>
-                </div>
-                <div className="flex items-center gap-2 p-2 border rounded-md">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm">推理</span>
-                </div>
+            <CardContent className="px-4">
+              <div className="grid grid-cols-3 gap-2">
+                {["体验", "评测", "推理"].map((item) => (
+                  <div key={item} className="flex items-center gap-1.5 rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] px-2 py-2">
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[#155db8]" />
+                    <span className="truncate text-[13px] text-[#334155]">{item}</span>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* 操作区域 */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 rounded-[6px] border border-[#e6eaf0] bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Link href="/workbench/customization/modelrepo/upload">
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Upload className="h-4 w-4 mr-2" />
+            <Button className="h-8 rounded-[4px] bg-[#155db8] px-3 text-[13px] hover:bg-[#0f4f9f]">
+              <Upload className="mr-1.5 size-3.5" />
               模型上传
             </Button>
           </Link>
-          <div className="flex items-center border rounded-md">    
-          </div>
+          <span className="text-[13px] text-[#697386]">共 {models.length} 个模型</span>
         </div>
 
-        {/* 搜索栏 */}
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <div className="relative w-full md:w-64">
+            <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#8b95a6]" />
             <Input
               placeholder="请输入"
-              className="pl-9 w-64"
+              className="h-8 rounded-[4px] border-[#dfe5ee] bg-white pl-8 text-[13px] shadow-none focus-visible:ring-[#155db8]/15"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
             />
           </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-[4px] text-[#5c6677] hover:bg-[#eef4ff] hover:text-[#155db8]"
+            onClick={() => void fetchModels()}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`size-3.5 ${isLoading ? "animate-spin" : ""}`} />
+          </Button>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-4">
-        {models.length === 0 ? (
-          <div className="col-span-3 flex flex-col items-center justify-center py-20">
-            <FileText className="h-16 w-16 text-gray-300 mb-4" />
-            <p className="text-gray-500">暂无模型数据</p>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {filteredModels.length === 0 ? (
+          <div className="col-span-full flex min-h-64 flex-col items-center justify-center rounded-[6px] border border-dashed border-[#d5dde8] bg-white py-16">
+            <div className="mb-3 flex size-12 items-center justify-center rounded-[6px] bg-[#eef4ff] text-[#8b95a6]">
+              <FileText className="size-6" />
+            </div>
+            <p className="text-[13px] text-[#697386]">
+              {models.length === 0 ? "暂无模型数据" : "没有匹配的模型"}
+            </p>
           </div>
         ) : (
-          models.map((model) => (
+          filteredModels.map((model) => (
             <OutlinedCard
               key={model.id}
               modelName={model.name}
-              createTime={formatDateTime(model.createdAt)}
-              onDelete={() => handleDeleteModel(model.id)}
+              createTime={formatDateTime_year_month_day(model.createdAt)}
+              onDelete={() => deleteModel(model.id)}
               onClick={() => handleClickModel(model.id)}
             />
           ))
         )}
       </div>
-      
     </div>
   )
 }

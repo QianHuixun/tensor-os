@@ -1,12 +1,8 @@
 "use client"
 
-import * as React from 'react';
-import Box from '@mui/material/Box';
-import CardActions from '@mui/material/CardActions';
-import CardContent from '@mui/material/CardContent';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import type * as React from "react"
+import { CardContent, CardFooter } from "@/src/components/ui/card"
+import { Box, CalendarDays, Trash2 } from "lucide-react"
 
 export default function Cardn1({
   modelName,
@@ -14,77 +10,59 @@ export default function Cardn1({
   onDelete,
   onClick,
 }: {
-  modelName: String;
-  createTime: String;
-  onDelete?: () => void;
-  onClick?: () => void;
+  modelName: string
+  createTime: string
+  onDelete?: () => void
+  onClick?: () => void
 }) {
-  const [hover, setHover] = useState(false);
-
-  const handleMouseEnter = () => {
-    setHover(true);
-  };
-  const handleMouseLeave = () => {
-    setHover(false);
-  };
-
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation(); // 阻止事件冒泡，避免触发卡片的 onClick
+  const handleDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
     if (onDelete) {
-      // 确认删除
       if (window.confirm(`确定要删除模型 "${modelName}" 吗？`)) {
-        onDelete();
+        onDelete()
       }
     }
-  };
+  }
 
   const handleClick = () => {
     if (onClick) {
-      onClick();
+      onClick()
     }
-  };
+  }
 
   return (
-    <Box
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+    <div
       onClick={handleClick}
-      sx={{
-        backgroundColor: hover ? 'rgba(0, 0, 0, 0.05)' : 'transparent',
-        transition: 'background-color 0.3s ease',
-        cursor: onClick ? 'pointer' : 'default',
-      }}
+      className={`transition-colors hover:bg-[#fbfcfe] ${onClick ? "cursor-pointer" : "cursor-default"}`}
     >
-      <CardContent>
-        <Typography gutterBottom sx={{ color: 'text.secondary', fontSize: 14 }}>
-          {createTime}
-        </Typography>
-        <Typography variant="h5" component="div">
-          {modelName}
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', mb: 1.5 }}>adjective</Typography>
-        <Typography variant="body2">
-          well meaning and kindly.
-          <br />
-          {'"a benevolent smile"'}
-        </Typography>
+      <CardContent className="px-4 pt-4">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-[#dbe7f6] bg-[#eef4ff] text-[#155db8]">
+            <Box className="size-4" />
+          </div>
+          <span className="rounded-[4px] border border-[#dce8d8] bg-[#f2fbef] px-2 py-0.5 text-xs font-medium text-[#347a31]">
+            可用
+          </span>
+        </div>
+        <h3 className="truncate text-[15px] font-semibold text-[#171c26]">{modelName}</h3>
+        <div className="mt-2 flex items-center gap-1.5 text-xs text-[#697386]">
+          <CalendarDays className="size-3.5" />
+          <span>{createTime}</span>
+        </div>
+        <p className="mt-3 line-clamp-2 text-[13px] leading-5 text-[#697386]">
+          自定义模型资产，可进入详情查看文件、版本与部署信息。
+        </p>
       </CardContent>
-      <CardActions>
-        <Button
-          size="small"
+      <CardFooter className="px-4 pb-4 pt-3">
+        <button
+          type="button"
           onClick={handleDelete}
-          color="error"
-          sx={{
-            color: 'error.main',
-            '&:hover': {
-              backgroundColor: 'error.light',
-              color: 'error.contrastText',
-            },
-          }}
+          className="inline-flex h-8 items-center gap-1.5 rounded-[4px] px-2 text-[13px] font-medium text-[#b42318] transition-colors hover:bg-[#fff0ee]"
         >
+          <Trash2 className="size-3.5" />
           删除
-        </Button>
-      </CardActions>
-    </Box>
-  );
+        </button>
+      </CardFooter>
+    </div>
+  )
 }

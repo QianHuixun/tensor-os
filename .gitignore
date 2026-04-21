@@ -33,11 +33,22 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
->>>>>>> 7119de170446a33f7ade5ed95cd017388e91998f
 
 # vercel
 .vercel
 
+# local tool state / secrets
+.gemini/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+/.next-playwright/

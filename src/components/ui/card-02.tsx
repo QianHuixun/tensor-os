@@ -1,32 +1,33 @@
 "use client"
 
-import Box from '@mui/material/Box';
-import CardContent from '@mui/material/CardContent';
-import Typography from '@mui/material/Typography';
+import { CardContent } from "@/src/components/ui/card"
+import { Box, CalendarDays } from "lucide-react"
 
 export default function Cardn2({
   modelName,
   createTime,
 }: {
-  modelName: String;
-  createTime: String;
+  modelName: string
+  createTime: string
 }) {
   return (
-    <Box>
-      <CardContent>
-        <Typography gutterBottom sx={{ color: 'text.secondary', fontSize: 14 }}>
-          {createTime}
-        </Typography>
-        <Typography variant="h5" component="div">
-          {modelName}
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', mb: 1.5 }}>adjective</Typography>
-        <Typography variant="body2">
-          well meaning and kindly.
-          <br />
-          {'"a benevolent smile"'}
-        </Typography>
-      </CardContent>
-    </Box>
-  );
+    <CardContent className="px-4 py-4">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-[#dbe7f6] bg-[#eef4ff] text-[#155db8]">
+          <Box className="size-4" />
+        </div>
+        <span className="rounded-[4px] border border-[#dce8d8] bg-[#f2fbef] px-2 py-0.5 text-xs font-medium text-[#347a31]">
+          可用
+        </span>
+      </div>
+      <h3 className="truncate text-[15px] font-semibold text-[#171c26]">{modelName}</h3>
+      <div className="mt-2 flex items-center gap-1.5 text-xs text-[#697386]">
+        <CalendarDays className="size-3.5" />
+        <span>{createTime}</span>
+      </div>
+      <p className="mt-3 text-[13px] leading-5 text-[#697386]">
+        自定义模型资产详情。
+      </p>
+    </CardContent>
+  )
 }

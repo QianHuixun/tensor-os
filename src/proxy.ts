@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "./lib/auth";
 
 export async function proxy(request: NextRequest) {
+  if (process.env.PLAYWRIGHT_BYPASS_AUTH === "true") {
+    return NextResponse.next();
+  }
+
   const { pathname } = request.nextUrl;
 
   const publicRoutes = ["/login", "/signup"];

@@ -1,5 +1,5 @@
 import s3mini from 's3mini';
-import { storageConfig } from '../config/storage-config';
+import { storageConfig } from '../config/storageconfig';
 import {
   ConfigurationError,
   type StorageConfig,
@@ -8,7 +8,38 @@ import {
   UploadError,
   type UploadFileParams,
   type UploadFileResult,
-} from '@/src/app/storage/types';
+} from '@/src/lib/types/storage';
+import { apiClient } from '@/src/lib/request/api';
+
+const INVALID_STORAGE_SEGMENT_CHARS = /[<>:"|?*\u0000-\u001f]/g
+
+function sanitizeStorageSegment(segment: string): string {
+  const trimmed = segment.trim()
+  if (!trimmed) {
+    return "_"
+  }
+
+  return trimmed.replace(INVALID_STORAGE_SEGMENT_CHARS, "_")
+}
+
+function normalizeStoragePath(path: string, label: string): string {
+  const normalized = path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")
+  const parts = normalized.split("/").filter(Boolean)
+
+  if (parts.length === 0) {
+    throw new UploadError(`${label} 不能为空`)
+  }
+
+  const sanitizedParts = parts.map((part) => {
+    if (part === "." || part === "..") {
+      throw new UploadError(`${label} 包含非法路径片段`)
+    }
+
+    return sanitizeStorageSegment(part)
+  })
+
+  return sanitizedParts.join("/")
+}
 
 /**
  * Generate a UUID that works in both browser and Node.js environments
@@ -20,8 +51,9 @@ function generateUUID(): string {
   }
   
   // Try to use global crypto.randomUUID() if available (Node.js 14.17+ or browser with global crypto)
-  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
-    return (crypto as any).randomUUID();
+  const globalCrypto = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (globalCrypto && typeof globalCrypto.randomUUID === 'function') {
+    return globalCrypto.randomUUID();
   }
   
   // Fallback: generate a UUID v4 using crypto.getRandomValues for better randomness
@@ -143,15 +175,16 @@ export class S3Provider implements StorageProvider {
       // 如果 filename 包含路径分隔符，说明是完整的相对路径，直接使用
       // 否则生成唯一文件名
       let finalFilename: string;
-      if (filename.includes('/')) {
+      if (filename.includes('/') || filename.includes('\\')) {
         // 保留原始路径和文件名
-        finalFilename = filename;
+        finalFilename = normalizeStoragePath(filename, "文件路径");
       } else {
         // 单个文件，生成唯一文件名
         finalFilename = this.generateUniqueFilename(filename);
       }
       
-      const key = folder ? `${folder}/${finalFilename}` : finalFilename;
+      const normalizedFolder = folder ? normalizeStoragePath(folder, "存储目录") : "";
+      const key = normalizedFolder ? `${normalizedFolder}/${finalFilename}` : finalFilename;
 
       // Convert Blob to Buffer if needed
       let fileContent: Buffer | string;
@@ -201,25 +234,115 @@ export class S3Provider implements StorageProvider {
   }
 
   /**
+   * Resolve an object key from a public file URL
+   */
+  public resolveKeyFromUrl(fileUrl: string): string | null {
+    const sanitizedFileUrl = fileUrl.split('?')[0]?.split('#')[0] ?? ''
+    const normalizedFileUrl = sanitizedFileUrl.replace(/\/$/, '')
+    const { publicUrl, endpoint, bucketName } = this.config
+
+    if (publicUrl) {
+      const normalizedPublicUrl = publicUrl.replace(/\/$/, '')
+      const publicPrefix = `${normalizedPublicUrl}/`
+      if (normalizedFileUrl.startsWith(publicPrefix)) {
+        return decodeURIComponent(normalizedFileUrl.slice(publicPrefix.length))
+      }
+    }
+
+    if (endpoint && bucketName) {
+      const normalizedEndpoint = endpoint.replace(/\/$/, '')
+      const endpointPrefix = `${normalizedEndpoint}/${bucketName}/`
+      if (normalizedFileUrl.startsWith(endpointPrefix)) {
+        return decodeURIComponent(normalizedFileUrl.slice(endpointPrefix.length))
+      }
+    }
+
+    return null
+  }
+
+  /**
+   * Check whether an object exists in S3
+   */
+  public async fileExists(key: string): Promise<boolean> {
+    try {
+      const s3 = this.getS3Client()
+      type S3MiniWithObjectExists = s3mini & {
+        objectExists?: (objectKey: string) => Promise<number | boolean | null>
+      }
+
+      const s3WithObjectExists = s3 as S3MiniWithObjectExists
+
+      if (typeof s3WithObjectExists.objectExists === 'function') {
+        const existsResult = await s3WithObjectExists.objectExists(key)
+        if (existsResult === true || existsResult === 200) {
+          return true
+        }
+        if (existsResult === false || existsResult === 404) {
+          return false
+        }
+        // Null usually means conditional HEAD status; treat as exists to avoid accidental DB cleanup.
+        return true
+      }
+
+      return true
+    } catch (error) {
+      console.warn('fileExists, failed to check object existence', error)
+      return true
+    }
+  }
+
+  /**
+   * Get binary file content from S3 using object key
+   */
+  public async getFileArrayBufferByKey(fileKey: string): Promise<ArrayBuffer> {
+    try {
+      const s3 = this.getS3Client()
+      type S3MiniWithGetObjectArrayBuffer = s3mini & {
+        getObjectArrayBuffer?: (key: string) => Promise<ArrayBuffer | null>
+      }
+      const s3WithArrayBuffer = s3 as S3MiniWithGetObjectArrayBuffer
+      if (typeof s3WithArrayBuffer.getObjectArrayBuffer !== 'function') {
+        throw new StorageError('S3 client does not support getObjectArrayBuffer')
+      }
+
+      const content = await s3WithArrayBuffer.getObjectArrayBuffer(fileKey)
+      if (content === null) {
+        throw new StorageError('File content is null')
+      }
+
+      return content
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown error occurred while getting binary file content'
+      console.error('getFileArrayBufferByKey, error', message)
+      throw new StorageError(message)
+    }
+  }
+
+  /**
    * Delete a file from S3
    */
   public async deleteFile(key: string): Promise<void> {
     try {
       const s3 = this.getS3Client();
-
       const wasDeleted = await s3.deleteObject(key);
 
       if (!wasDeleted) {
-        console.warn(
-          `File with key ${key} was not found or could not be deleted`
-        );
+        const errorMsg = `File with key ${key} was not found or could not be deleted`;
+        throw new StorageError(errorMsg);
       }
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : 'Unknown error occurred during file deletion';
-      console.error('deleteFile, error', message);
+      console.error('deleteFile, error:', message);
+      console.error('deleteFile, key:', key);
+      if (error instanceof Error && error.stack) {
+        console.error('deleteFile, stack:', error.stack);
+      }
       throw new StorageError(message);
     }
   }
@@ -229,14 +352,11 @@ export class S3Provider implements StorageProvider {
    */
   public async getFileContent(fileUrl: string): Promise<string> {
     try {
-      const response = await fetch(fileUrl);
+      const response = await apiClient.get(fileUrl, {
+        responseType: 'text',
+      });
 
-      if (!response.ok) {
-        throw new StorageError(`Failed to get file: ${response.statusText}`);
-      }
-
-      const text = await response.text();
-      return text;
+      return response.data;
     } catch (error) {
       const message =
         error instanceof Error
@@ -253,8 +373,12 @@ export class S3Provider implements StorageProvider {
   public async getFileContentByKey(fileKey: string): Promise<string> {
     try {
       const s3 = this.getS3Client();
-      // 使用类型断言，因为s3mini的类型定义可能不完整
-      const content = await (s3 as any).getObject(fileKey);
+      type S3MiniWithGetObject = s3mini & { getObject?: (key: string) => Promise<string | null> };
+      const s3WithGetObject = s3 as S3MiniWithGetObject;
+      if (typeof s3WithGetObject.getObject !== 'function') {
+        throw new StorageError('S3 client does not support getObject');
+      }
+      const content = await s3WithGetObject.getObject(fileKey);
       
       if (content === null) {
         throw new StorageError('File content is null');

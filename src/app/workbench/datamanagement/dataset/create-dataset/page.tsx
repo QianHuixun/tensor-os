@@ -1,0 +1,457 @@
+"use client"
+
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { ArrowLeft, Database } from "lucide-react"
+import { Button } from "@/src/components/ui/button"
+import { useDrag } from "@/src/app/hooks/useDrag"
+import { S3Provider } from "@/src/app/storage/provider/s3"
+import { getStorageConfig } from "@/src/app/storage/config/storageconfig"
+import { formatDateTime } from "@/src/lib/utils/formatdatetime"
+import type { Dataset, DatasetVersion } from "@/src/lib/types"
+import type { Repository } from "@/src/lib/types/gitea"
+import { getDatasets, getDatasetVersions, replaceDatasets, replaceDatasetVersions } from "@/src/services/metadata"
+import { useDatasetStore } from "@/src/lib/stores/dataset/dataset.store"
+import { useDatasetVersionStore } from "@/src/lib/stores/dataset/dataset-version.store"
+import { useCreateDatasetFormStore } from "@/src/lib/stores/dataset/create-dataset-form.store"
+import { BasicInfoCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/BasicInfoCard"
+import { DataFormatCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/DataFormatCard"
+import { UploadCard } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/UploadCard"
+import { UploadProgressDialog } from "@/src/app/workbench/datamanagement/dataset/create-dataset/components/UploadProgressDialog"
+import {
+  generateDatasetId,
+  getDataFormatDisplay,
+  getFolders,
+} from "@/src/app/workbench/datamanagement/dataset/create-dataset/utils"
+
+export default function CreateDatasetPage() {
+  const router = useRouter()
+  const addDataset = useDatasetStore((s) => s.addDataset)
+  const addVersion = useDatasetVersionStore((s) => s.addVersion)
+
+  const {
+    datasetName,
+    description,
+    dataUsage,
+    dataFormat,
+    textGenerationType,
+    visualUnderstandingType,
+    vectorizationType,
+    version,
+    uploadType,
+    publicLink,
+    isUploading, setIsUploading,
+    setShowProgressDialog,
+    setUploadProgress,
+    setCurrentFile,
+    setUploadedCount,
+    reset,
+  } = useCreateDatasetFormStore()
+
+  useEffect(() => {
+    reset()
+  }, [reset])
+
+  const {
+    isDragging,
+    fileInputRef,
+    selectedFiles,
+    handleDragEnter,
+    handleDragLeave,
+    handleDragOver,
+    handleDrop,
+    handleClick,
+    handleFolderInputChange,
+  } = useDrag()
+
+  type GiteaService = typeof import("@/src/services/gitea").giteaService
+
+  const saveDatasetMetadata = async (newDataset: Dataset, newVersion: DatasetVersion) => {
+    const existingDatasets = await getDatasets()
+    await replaceDatasets([newDataset, ...existingDatasets])
+
+    const existingVersions = await getDatasetVersions()
+    await replaceDatasetVersions([...existingVersions, newVersion])
+  }
+
+  const buildRepoInfo = (repository: Repository) => ({
+    owner: repository.owner.username,
+    repo: repository.name,
+    htmlUrl: repository.html_url,
+    cloneUrl: repository.clone_url,
+  })
+
+  const buildDatasetPayload = (
+    datasetId: string,
+    formattedTime: string,
+    dataVolume: number,
+    extra: Partial<Pick<Dataset, "files" | "uploadType" | "publicLink" | "giteaRepo">>
+  ): Dataset => ({
+    id: datasetId,
+    name: datasetName.trim(),
+    dataFormat: getDataFormatDisplay({
+      dataUsage,
+      dataFormat,
+      textGenerationType,
+      visualUnderstandingType,
+      vectorizationType,
+    }),
+    latestVersion: version,
+    dataVolume,
+    updateTime: formattedTime,
+    createTime: formattedTime,
+    creator: "当前用户",
+    description: description.trim(),
+    ...extra,
+  })
+
+  const getCommitHash = async (
+    giteaService: GiteaService,
+    owner: string,
+    repo: string,
+    onStart?: () => void
+  ): Promise<string | null> => {
+    try {
+      onStart?.()
+      const branches = await giteaService.getBranches(owner, repo)
+      const mainBranch =
+        branches.find((branch) => branch.name === "main") ||
+        branches.find((branch) => branch.name === "master") ||
+        branches[0]
+
+      if (mainBranch?.commit?.id) {
+        console.log("获取 commit hash 成功:", mainBranch.commit.id)
+        return mainBranch.commit.id
+      }
+    } catch (error) {
+      console.warn("获取 commit hash 失败，将使用分支名称:", error)
+    }
+
+    return null
+  }
+
+  const completeDatasetCreation = async (newDataset: Dataset, newVersion: DatasetVersion) => {
+    await saveDatasetMetadata(newDataset, newVersion)
+    addDataset(newDataset)
+    addVersion(newVersion)
+    setShowProgressDialog(false)
+    router.push("/workbench/datamanagement/dataset")
+  }
+
+  const createDatasetFromGitRepoLink = async (processedPublicLink: string, giteaService: GiteaService) => {
+    setUploadProgress(10)
+    setCurrentFile("正在迁移 Git 仓库到 Gitea...")
+
+    const result = await giteaService.createRepositoryWithFiles(
+      datasetName.toLowerCase().replace(/\s+/g, "-"),
+      `数据集仓库: ${datasetName}`,
+      [processedPublicLink],
+      {
+        private: false,
+        branch: "main",
+      },
+      (current, total) => {
+        setUploadProgress(30 + Math.round((current / total) * 70))
+        setCurrentFile(`正在迁移仓库... ${current}/${total}`)
+      }
+    )
+
+    setUploadProgress(100)
+    setCurrentFile("迁移完成")
+
+    const repoInfo = buildRepoInfo(result.repository)
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const commitHash = await getCommitHash(giteaService, repoInfo.owner, repoInfo.repo, () => {
+      setCurrentFile("正在获取版本信息...")
+    })
+
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, 0, {
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      giteaRepo: repoInfo,
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      commitHash: commitHash ?? undefined,
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      giteaRepo: repoInfo,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const createDatasetFromPublicFileLinks = async (processedPublicLink: string, giteaService: GiteaService) => {
+    setUploadProgress(10)
+    setCurrentFile("正在创建 Gitea 仓库...")
+
+    const result = await giteaService.createRepositoryWithFiles(
+      datasetName.toLowerCase().replace(/\s+/g, "-"),
+      `数据集仓库: ${datasetName}`,
+      [processedPublicLink],
+      {
+        private: false,
+        branch: "main",
+      },
+      (current, total) => {
+        const progress = 10 + Math.round((current / total) * 90)
+        setUploadProgress(progress)
+        setCurrentFile(`正在上传文件 ${current}/${total}...`)
+      }
+    )
+
+    setUploadProgress(100)
+    setCurrentFile("上传完成")
+
+    const repoInfo = buildRepoInfo(result.repository)
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const commitHash = await getCommitHash(giteaService, repoInfo.owner, repoInfo.repo)
+
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, result.uploadedFiles.length, {
+      uploadType: "link",
+      giteaRepo: repoInfo,
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "link",
+      publicLink: processedPublicLink,
+      commitHash: commitHash ?? undefined,
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      files: result.uploadedFiles.map((file) => ({
+        fileName: file.path.split("/").pop() || file.path,
+        filePath: file.path,
+        fileSize: file.size || 0,
+        fileUrl: file.url || result.repository.html_url,
+        fileKey: file.path,
+      })),
+      giteaRepo: repoInfo,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const handleLinkUpload = async (processedPublicLink: string): Promise<boolean> => {
+    setShowProgressDialog(true)
+    setUploadProgress(0)
+    setCurrentFile("正在创建 Gitea 仓库...")
+
+    try {
+      const { giteaService } = await import("@/src/services/gitea")
+      const isGitRepo = processedPublicLink.endsWith(".git") || processedPublicLink.includes("/.git")
+
+      if (isGitRepo) {
+        await createDatasetFromGitRepoLink(processedPublicLink, giteaService)
+      } else {
+        await createDatasetFromPublicFileLinks(processedPublicLink, giteaService)
+      }
+
+      return true
+    } catch (error) {
+      console.error("创建 Gitea 仓库失败:", error)
+      setShowProgressDialog(false)
+
+      let errorMessage = "创建 Gitea 仓库失败\n\n"
+      if (error instanceof Error) {
+        errorMessage += `错误: ${error.message}\n\n`
+        if (error.message.includes("未配置") || error.message.includes("404")) {
+          errorMessage += "配置检查：\n"
+          errorMessage += "1. 请确保在 .env.local 文件中配置了以下环境变量：\n"
+          errorMessage += "   NEXT_PUBLIC_GITEA_API_URL=https://your-gitea-server.com\n"
+          errorMessage += "   NEXT_PUBLIC_GIT_TOKEN=your-access-token\n\n"
+          errorMessage += "2. 配置后请重启开发服务器\n"
+          errorMessage += "3. 确保 Gitea 服务器地址正确（不包含 /api/v1 路径）\n"
+        } else {
+          errorMessage += "请检查：\n"
+          errorMessage += "1. Gitea 服务器地址配置是否正确\n"
+          errorMessage += "2. Access Token 是否有效\n"
+          errorMessage += "3. 公共链接是否可以正常访问\n"
+        }
+      }
+
+      alert(errorMessage)
+      return false
+    }
+  }
+
+  const handleLocalUpload = async () => {
+    const storageConfig = getStorageConfig()
+    const s3Provider = new S3Provider(storageConfig)
+
+    setShowProgressDialog(true)
+    setUploadProgress(0)
+    setUploadedCount(0)
+
+    const uploadedFiles = []
+    const totalFiles = selectedFiles.length
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
+      setCurrentFile(file.name)
+
+      const contentType = file.type || "application/octet-stream"
+      const fileWithPath = file as File & { webkitRelativePath?: string }
+      const relativePath = fileWithPath.webkitRelativePath || file.name
+
+      const result = await s3Provider.uploadFile({
+        file,
+        filename: relativePath,
+        contentType,
+        folder: `datasets/${datasetName}`,
+      })
+
+      uploadedFiles.push({
+        fileName: file.name,
+        filePath: relativePath,
+        fileSize: file.size,
+        fileUrl: result.url,
+        fileKey: result.key,
+      })
+
+      const progress = Math.round(((i + 1) / totalFiles) * 100)
+      setUploadProgress(progress)
+      setUploadedCount(i + 1)
+    }
+
+    const datasetId = generateDatasetId()
+    const formattedTime = formatDateTime(new Date())
+    const newDataset = buildDatasetPayload(datasetId, formattedTime, selectedFiles.length, {
+      files: uploadedFiles,
+      uploadType: "local",
+    })
+
+    const newVersion: DatasetVersion = {
+      datasetId,
+      version,
+      description: description.trim(),
+      uploadType: "local",
+      createTime: formattedTime,
+      updateTime: formattedTime,
+      files: uploadedFiles,
+    }
+
+    await completeDatasetCreation(newDataset, newVersion)
+  }
+
+  const validateSubmit = (): string | null => {
+    if (!datasetName.trim()) {
+      return "请输入数据集名称"
+    }
+
+    if (!uploadType) {
+      return "请选择上传方式"
+    }
+
+    if (uploadType === "local" && selectedFiles.length === 0) {
+      return "请上传数据集文件"
+    }
+
+    if (uploadType === "link" && !publicLink.trim()) {
+      return "请输入公共链接地址"
+    }
+
+    return null
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    const validateError = validateSubmit()
+    if (validateError) {
+      alert(validateError)
+      return
+    }
+
+    setIsUploading(true)
+
+    try {
+      const processedPublicLink = publicLink.trim()
+
+      if (uploadType === "link") {
+        const success = await handleLinkUpload(processedPublicLink)
+        if (!success) {
+          return
+        }
+      } else {
+        await handleLocalUpload()
+      }
+    } catch (error) {
+      console.error("上传文件失败:", error)
+      setShowProgressDialog(false)
+      alert(`上传文件失败: ${error instanceof Error ? error.message : "未知错误"}`)
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const handleBack = () => {
+    router.back()
+  }
+
+  const folders = getFolders(selectedFiles)
+
+  return (
+    <div className="console-page">
+      <div className="console-shell space-y-5">
+        <div className="console-header">
+          <div className="space-y-2">
+            <div className="console-title-row">
+              <Button variant="ghost" size="icon-sm" onClick={handleBack} aria-label="返回">
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div className="console-icon">
+                <Database className="size-4" />
+              </div>
+              <h1 className="console-title">创建数据集</h1>
+            </div>
+            <p className="console-description">
+              设置数据集基础信息、数据格式和上传方式。
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <BasicInfoCard />
+
+          <DataFormatCard />
+
+          <UploadCard
+            isDragging={isDragging}
+            fileInputRef={fileInputRef}
+            selectedFiles={selectedFiles}
+            folders={folders}
+            onClickUploadArea={handleClick}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onFolderInputChange={handleFolderInputChange}
+          />
+
+          <div className="console-actionbar">
+            <div className="flex justify-end gap-3 md:ml-auto">
+              <Button type="button" variant="outline" onClick={handleBack} className="h-8 px-4">
+                取消
+              </Button>
+              <Button type="submit" className="h-8 px-4" disabled={isUploading}>
+                {isUploading ? "上传中..." : "创建数据集"}
+              </Button>
+            </div>
+          </div>
+        </form>
+
+        <UploadProgressDialog totalFiles={selectedFiles.length} />
+      </div>
+    </div>
+  )
+}

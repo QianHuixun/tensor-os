@@ -18,6 +18,7 @@ import {
 } from "@/src/components/ui/field"
 import { Input } from "@/src/components/ui/input"
 import { authClient } from "@/src/app/api/auth/[...all]/auth-client"
+import { getAuthErrorMessage } from "@/src/lib/utils/auth-error-message"
 
 export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   const router = useRouter()
@@ -54,17 +55,18 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       })
 
       if (result.error) {
-        setError(result.error.message || "注册失败，请稍后重试")
+        setError(getAuthErrorMessage(result.error, "注册失败，请稍后重试"))
         setIsLoading(false)
         return
       }
 
       // 注册成功，自动登录并重定向
-      router.push("/workbench/concept")
+      router.push("/workbench/customization/finetuning")
       router.refresh()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Registration error:", err)
-      setError(err?.message || "注册时发生错误，请稍后重试")
+      const message = getAuthErrorMessage(err, "注册时发生错误，请稍后重试")
+      setError(message)
       setIsLoading(false)
     }
   }
@@ -72,25 +74,25 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   return (
     <Card {...props}>
       <CardHeader>
-        <CardTitle>Create an account</CardTitle>
+        <CardTitle>创建账号</CardTitle>
         <CardDescription>
-          Enter your information below to create your account
+          请填写以下信息完成注册
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
           <FieldGroup>
             {error && (
-              <div className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {error}
               </div>
             )}
             <Field>
-              <FieldLabel htmlFor="name">Full Name</FieldLabel>
+              <FieldLabel htmlFor="name">姓名</FieldLabel>
               <Input
                 id="name"
                 type="text"
-                placeholder="John Doe"
+                placeholder="张三"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -98,23 +100,22 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <FieldLabel htmlFor="email">邮箱</FieldLabel>
               <Input
                 id="email"
                 type="email"
-                placeholder="m@example.com"
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={isLoading}
               />
               <FieldDescription>
-                We&apos;ll use this to contact you. We will not share your email
-                with anyone else.
+                我们将通过该邮箱与您联系，不会向其他人披露。
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <FieldLabel htmlFor="password">密码</FieldLabel>
               <Input
                 id="password"
                 type="password"
@@ -124,12 +125,12 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 disabled={isLoading}
               />
               <FieldDescription>
-                Must be at least 8 characters long.
+                密码长度至少 8 位。
               </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="confirm-password">
-                Confirm Password
+                确认密码
               </FieldLabel>
               <Input
                 id="confirm-password"
@@ -139,17 +140,17 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 required
                 disabled={isLoading}
               />
-              <FieldDescription>Please confirm your password.</FieldDescription>
+              <FieldDescription>请再次输入密码进行确认。</FieldDescription>
             </Field>
             <FieldGroup>
               <Field>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? "注册中..." : "Create Account"}
+                  {isLoading ? "注册中..." : "创建账号"}
                 </Button>
                 <FieldDescription className="px-6 text-center">
-                  Already have an account?{" "}
+                  已有账号？{" "}
                   <a href="/login" className="underline">
-                    Sign in
+                    去登录
                   </a>
                 </FieldDescription>
               </Field>
