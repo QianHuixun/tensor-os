@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft, X, Cloud, AlertCircle, Database } from "lucide-react"
+import { ArrowLeft, X, Cloud, AlertCircle } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import {
@@ -458,39 +458,34 @@ function CreateNewVersionContent() {
     // 如果数据集未加载，显示加载状态
     if (!dataset) {
         return (
-            <div className="console-page flex items-center justify-center">
+            <div className="min-h-screen bg-muted/30 flex items-center justify-center">
                 <div className="text-center">
-                    <p className="text-[13px] text-[#697386]">加载中...</p>
+                    <p className="text-muted-foreground">加载中...</p>
                 </div>
             </div>
         )
     }
 
     return (
-        <div className="console-page">
-            <div className="console-shell space-y-5">
+        <div className="min-h-screen bg-muted/30">
+            <div className="max-w-4xl mx-auto p-6 space-y-6">
                 {/* 头部 */}
-                <div className="console-header">
-                    <div className="space-y-2">
-                        <div className="console-title-row">
-                            <Button variant="ghost" size="icon-sm" onClick={handleCancel} aria-label="返回">
-                                <ArrowLeft className="size-4" />
-                            </Button>
-                            <div className="console-icon">
-                                <Database className="size-4" />
-                            </div>
-                            <h1 className="console-title">新建版本</h1>
-                        </div>
-                        <p className="console-description">
-                            为数据集 {dataset.name} 上传新版本数据。
-                        </p>
-                    </div>
+                <div className="flex items-center gap-4">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleCancel}
+                        className="h-9 w-9"
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                    <h1 className="text-2xl font-bold">新建版本</h1>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-6">
                     {/* 版本号 */}
-                    <Card className="gap-0 py-0">
-                        <CardContent className="p-4">
+                    <Card>
+                        <CardContent className="pt-6">
                             <FieldGroup>
                                 <Field>
                                     <div className="flex items-center gap-2">
@@ -512,8 +507,8 @@ function CreateNewVersionContent() {
                     </Card>
 
                     {/* 版本描述 */}
-                    <Card className="gap-0 py-0">
-                        <CardContent className="p-4">
+                    <Card>
+                        <CardContent className="pt-6">
                             <FieldGroup>
                                 <Field>
                                     <FieldLabel htmlFor="description">
@@ -531,10 +526,10 @@ function CreateNewVersionContent() {
                                                 setDescription(e.target.value)
                                             }
                                         }}
-                                        className="min-h-[100px] w-full resize-y px-3 py-2 outline-none focus:border-[#155db8] focus:ring-3 focus:ring-[#155db8]/15"
+                                        className="w-full min-h-[100px] px-3 py-2 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                                         rows={4}
                                     />
-                                    <div className="mt-1 text-right text-xs text-[#697386]">
+                                    <div className="text-right text-xs text-muted-foreground mt-1">
                                         {description.length}/{maxDescriptionLength}
                                     </div>
                                 </Field>
@@ -543,15 +538,15 @@ function CreateNewVersionContent() {
                     </Card>
 
                     {/* 用途与格式 */}
-                    <Card className="gap-0 py-0">
-                        <CardContent className="p-4">
+                    <Card>
+                        <CardContent className="pt-6">
                             <FieldGroup>
                                 <Field>
                                     <FieldLabel>
                                         用途与格式
                                         <span className="text-destructive ml-1">*</span>
                                     </FieldLabel>
-                                    <div className="rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-3 text-[13px] text-[#4f5b6f]">
+                                    <div className="text-sm text-foreground/80 p-3 bg-muted/30 rounded border">
                                         {dataset?.dataFormat || "加载中..."}
                                     </div>
                                 </Field>
@@ -560,8 +555,8 @@ function CreateNewVersionContent() {
                     </Card>
 
                     {/* 文件上传 */}
-                    <Card className="gap-0 py-0">
-                        <CardContent className="p-4">
+                    <Card>
+                        <CardContent className="pt-6">
                             <FieldGroup>
                                 <Field>
                                     <FieldLabel>
@@ -570,17 +565,17 @@ function CreateNewVersionContent() {
                                     </FieldLabel>
                                     
                                     {/* 上传方式选择 */}
-                                    <div className="mb-4 grid gap-3 md:grid-cols-2">
+                                    <div className="flex gap-3 mb-4">
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 setUploadType("local")
                                                 setFileError("")
                                             }}
-                                            className={`h-9 rounded-[4px] border px-4 text-[13px] transition-colors ${
+                                            className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "local"
-                                                    ? "border-[#155db8] bg-[#155db8] text-white"
-                                                    : "border-[#dfe5ee] bg-white text-[#4f5b6f] hover:bg-[#eef4ff] hover:text-[#155db8]"
+                                                    ? "bg-primary text-primary-foreground border-primary"
+                                                    : "bg-background text-foreground border-border hover:bg-accent"
                                             }`}
                                         >
                                             上传数据集
@@ -591,10 +586,10 @@ function CreateNewVersionContent() {
                                                 setUploadType("link")
                                                 setFileError("")
                                             }}
-                                            className={`h-9 rounded-[4px] border px-4 text-[13px] transition-colors ${
+                                            className={`flex-1 px-4 py-2 border rounded-md text-sm transition-colors ${
                                                 uploadType === "link"
-                                                    ? "border-[#155db8] bg-[#155db8] text-white"
-                                                    : "border-[#dfe5ee] bg-white text-[#4f5b6f] hover:bg-[#eef4ff] hover:text-[#155db8]"
+                                                    ? "bg-primary text-primary-foreground border-primary"
+                                                    : "bg-background text-foreground border-border hover:bg-accent"
                                             }`}
                                         >
                                             公共链接匹配
@@ -624,10 +619,14 @@ function CreateNewVersionContent() {
                                                 onDragOver={handleDragOver}
                                                 onDragLeave={handleDragLeave}
                                                 onDrop={handleDropWithValidation}
-                                                className={`console-dropzone ${isDragging ? "console-dropzone-active" : ""}`}
+                                                className={`
+                                                    border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
+                                                    transition-colors min-h-[200px] flex flex-col items-center justify-center
+                                                    ${isDragging ? "border-primary bg-primary/5" : "border-border bg-muted/30 hover:bg-accent/50"}
+                                                `}
                                             >
-                                                <Cloud className="mb-4 size-12 text-[#8b95a6]" />
-                                                <p className="mb-2 text-[13px] text-[#4f5b6f]">
+                                                <Cloud className="h-12 w-12 text-muted-foreground/80 mb-4" />
+                                                <p className="text-sm text-muted-foreground mb-2">
                                                     点击此处上传文件,可拖拽多个文件或文件夹到此处上传
                                                 </p>
                                             </div>
@@ -644,14 +643,14 @@ function CreateNewVersionContent() {
                                                         return (
                                                             <div
                                                                 key={index}
-                                                                className="flex items-center justify-between rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-3"
+                                                                className="flex items-center justify-between p-3 bg-muted/30 border rounded-md"
                                                             >
                                                                 <div className="flex items-center gap-2 flex-1 min-w-0">
                                                                     <div className="flex-1 min-w-0">
-                                                                        <div className="truncate text-[13px] font-medium text-[#171c26]" title={displayPath}>
+                                                                        <div className="text-sm font-medium text-foreground truncate" title={displayPath}>
                                                                             {displayPath}
                                                                         </div>
-                                                                        <div className="text-xs text-[#697386]">
+                                                                        <div className="text-xs text-muted-foreground">
                                                                             {formatFileSize(file.size)}
                                                                         </div>
                                                                     </div>
@@ -659,9 +658,9 @@ function CreateNewVersionContent() {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleRemoveFile(index)}
-                                                                    className="ml-2 rounded-[4px] p-1 hover:bg-[#eef4ff]"
+                                                                    className="ml-2 p-1 hover:bg-muted rounded"
                                                                 >
-                                                                    <X className="size-4 text-[#697386]" />
+                                                                    <X className="h-4 w-4 text-muted-foreground" />
                                                                 </button>
                                                             </div>
                                                         )
@@ -671,7 +670,7 @@ function CreateNewVersionContent() {
 
                                             {/* 错误提示 */}
                                             {fileError && (
-                                                <div className="flex items-start gap-2 rounded-[4px] border border-destructive/30 bg-destructive/10 p-3">
+                                                <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
                                                     <AlertCircle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
                                                     <p className="text-sm text-destructive">{fileError}</p>
                                                 </div>
@@ -688,13 +687,13 @@ function CreateNewVersionContent() {
                                                 onChange={(e) => setPublicLink(e.target.value)}
                                                 disabled={dataset?.uploadType === "link" && !!dataset?.publicLink}
                                             />
-                                            <div className="text-[13px] text-[#697386]">
+                                            <div className="text-sm text-muted-foreground">
                                                 {dataset?.uploadType === "link" && dataset?.publicLink
                                                     ? `新建版本必须使用相同的公共链接。原始链接: ${dataset.publicLink}`
                                                     : "请输入可公开访问的数据集链接地址（Git 仓库链接）"}
                                             </div>
                                             {dataset?.uploadType === "link" && dataset?.publicLink && (
-                                                <div className="rounded-[4px] bg-[#eef4ff] p-2 text-[13px] text-[#155db8]">
+                                                <div className="text-sm text-primary bg-primary/10 p-2 rounded">
                                                     提示：新建版本将在 Gitea 仓库基础上执行一次 Git push，使用相同的链接。
                                                 </div>
                                             )}
@@ -742,11 +741,10 @@ function CreateNewVersionContent() {
                     </Dialog>
 
                     {/* 底部按钮 */}
-                    <div className="console-actionbar">
-                      <div className="flex items-center justify-end gap-3 md:ml-auto">
+                    <div className="flex items-center gap-4 fixed right-252 bottom-3">
                         <Button
                             type="submit"
-                            className="h-8 px-4"
+                            className="bg-primary hover:bg-primary/90"
                             disabled={isUploading}
                         >
                             {isUploading ? "上传中..." : "新建"}
@@ -756,11 +754,9 @@ function CreateNewVersionContent() {
                             variant="outline"
                             onClick={handleCancel}
                             disabled={isUploading}
-                            className="h-8 px-4"
                         >
                             取消
                         </Button>
-                      </div>
                     </div>
                 </form>
             </div>
@@ -770,7 +766,7 @@ function CreateNewVersionContent() {
 
 export default function CreateNewVersionPage() {
     return (
-        <Suspense fallback={<div className="console-page flex items-center justify-center text-[13px] text-[#697386]">加载中...</div>}>
+        <Suspense fallback={<div className="min-h-screen bg-muted/30 flex items-center justify-center text-muted-foreground">加载中...</div>}>
             <CreateNewVersionContent />
         </Suspense>
     )

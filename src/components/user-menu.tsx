@@ -93,9 +93,9 @@ export function UserMenu() {
         <DropdownMenuTrigger asChild>
           <button
             aria-label="用户菜单"
-            className="flex items-center rounded-full outline-none focus:ring-2 focus:ring-ring/40 focus:ring-offset-2 focus:ring-offset-background"
+            className="flex items-center outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring rounded-full"
           >
-            <Avatar className="size-8 cursor-pointer border border-[#dfe5ee] transition-opacity hover:opacity-80">
+            <Avatar className="cursor-pointer hover:opacity-80 transition-opacity">
               <AvatarImage data-testid="user-avatar-image" src={imageUrl ?? undefined} alt="用户头像" />
               <AvatarFallback data-testid="user-avatar-fallback">{avatarFallbackText}</AvatarFallback>
             </Avatar>

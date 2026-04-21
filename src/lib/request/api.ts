@@ -8,7 +8,7 @@ import { getRequestErrorMessage } from "@/src/lib/utils/request-error-message";
  */
 export const apiClient = axios.create({
     baseURL: typeof window !== "undefined" ? window.location.origin : getBaseUrl(),
-    timeout: 300000, // 60秒超时
+    timeout: 60000, // 60秒超时
     headers: {
         "Content-Type": "application/json",
     },

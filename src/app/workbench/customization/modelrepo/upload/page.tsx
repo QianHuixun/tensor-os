@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Upload, Link2, Folder, Box } from "lucide-react"
+import { ArrowLeft, Upload, Link2, Info, Lock, X, File, Folder } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Input } from "@/src/components/ui/input"
 import {
@@ -19,17 +19,6 @@ import { useDrag } from "@/src/app/hooks/useDrag"
 import { formatFileSize } from "@/src/lib/utils/formatfilesize"
 import { getModels, replaceModels } from "@/src/services/metadata"
 import { useModelStore } from "@/src/lib/stores/model/model.store"
-
-function toSafeStorageSegment(value: string) {
-  const normalized = value
-    .trim()
-    .replace(/[\\/:*?"<>|]/g, "-")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-
-  return normalized || "model"
-}
 
 export default function ModelUploadPage() {
   const router = useRouter()
@@ -130,10 +119,10 @@ export default function ModelUploadPage() {
     // 设置上传状态
     setIsUploading(true)
 
-    try {
-      const existingModels = await getModels()
-      const storageFolderName = toSafeStorageSegment(modelName)
+    // 获取现有的模型列表
+    const existingModels = await getModels()
 
+    try {
       // 为每个文件创建一个模型条目
       if (uploadType === "local" && selectedFiles.length > 0) {
         // 获取存储配置（从环境变量）
@@ -172,7 +161,7 @@ export default function ModelUploadPage() {
               file: file,
               filename: relativePath, // 完整的相对路径，包括文件夹和文件名
               contentType: contentType,
-              folder: `models/${storageFolderName}`, // 基础路径，完整的文件路径会在 filename 中
+              folder: `models/${modelName}`, // 基础路径，完整的文件路径会在 filename 中
             })
 
             uploadedFiles.push({
@@ -375,12 +364,7 @@ export default function ModelUploadPage() {
     } catch (error) {
       console.error("上传文件失败:", error)
       setShowProgressDialog(false)
-      const message = error instanceof Error ? error.message : "未知错误"
-      if (message.includes("加载模型仓库元数据失败") || message.includes("服务器开小差了")) {
-        alert("读取模型仓库失败，请先检查数据库迁移是否已执行，以及 /api/model-repo 是否可正常访问。")
-      } else {
-        alert(`上传文件失败: ${message}`)
-      }
+      alert(`上传文件失败: ${error instanceof Error ? error.message : "未知错误"}`)
     } finally {
       setIsUploading(false)
     }
@@ -392,150 +376,176 @@ export default function ModelUploadPage() {
   }
 
   return (
-    <div className="console-page">
-      <div className="console-shell space-y-5">
-        <div className="console-header">
-          <div className="space-y-2">
-            <div className="console-title-row">
-              <Button variant="ghost" size="icon-sm" onClick={() => router.back()} aria-label="返回">
-                <ArrowLeft className="size-4" />
-              </Button>
-              <div className="console-icon">
-                <Box className="size-4" />
-              </div>
-              <h1 className="console-title">模型上传</h1>
-            </div>
-            <p className="console-description">
-              上传本地模型文件夹，或通过公共链接迁移模型资产。
-            </p>
-          </div>
-        </div>
+    <div className="space-y-6 h-full">
+      {/* 返回按钮和标题 */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => router.back()}
+          className="flex items-center justify-center w-8 h-8 hover:bg-muted rounded-md transition-colors"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <span className="text-lg text-muted-foreground">模型仓库</span>
+      </div>
 
-        <Card className="gap-0 py-0">
-          <CardContent className="p-4">
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="model-name">
-                  模型名称 <span className="text-destructive ml-1">*</span>
-                </FieldLabel>
-                <Input
-                  id="model-name"
-                  type="text"
-                  placeholder="请输入"
-                  value={modelName}
-                  onChange={(e) => setModelName(e.target.value)}
-                />
-              </Field>
+      <h1 className="text-3xl font-bold text-center">模型上传</h1>
 
-              <Field>
-                <FieldLabel>
-                  模型文件 <span className="text-destructive ml-1">*</span>
-                </FieldLabel>
-                <div className="space-y-3">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <Button
-                      type="button"
-                      variant={uploadType === "local" ? "default" : "outline"}
-                      onClick={() => setUploadType("local")}
-                      className="h-9"
+      <Card className="h-120">
+        <CardContent className="p-6">
+          <FieldGroup>
+            {/* 模型名称 */}
+            <Field>
+              <FieldLabel htmlFor="model-name">
+                模型名称 <span className="text-destructive">*</span>
+              </FieldLabel>
+              <Input
+                id="model-name"
+                type="text"
+                placeholder="请输入"
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value)}
+              />
+            </Field>
+
+            {/* 模型文件 */}
+            <Field>
+              <FieldLabel>
+                模型文件 <span className="text-destructive">*</span>
+              </FieldLabel>
+              <div className="space-y-3">
+                {/* 上传方式选择 */}
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant={uploadType === "local" ? "default" : "outline"}
+                    onClick={() => setUploadType("local")}
+                    className="flex-1"
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    本地上传
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={uploadType === "link" ? "default" : "outline"}
+                    onClick={() => setUploadType("link")}
+                    className="flex-1"
+                  >
+                    <Link2 className="h-4 w-4 mr-2" />
+                    公共链接匹配
+                  </Button>
+                </div>
+
+                {/* 本地上传区域 */}
+                {uploadType === "local" && (
+                  <div className="space-y-3">
+                    {/* 隐藏的文件夹输入 */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement> & {
+                        webkitdirectory?: string
+                      })}
+                      multiple
+                      className="hidden"
+                      onChange={handleFolderInputChange}
+                    />
+                    
+                    {/* 上传区域 */}
+                    <div
+                      onClick={handleClick}
+                      onDragEnter={handleDragEnter}
+                      onDragOver={handleDragOver}
+                      onDragLeave={handleDragLeave}
+                      onDrop={handleDrop}
+                      className={`
+                        border-2 border-dashed rounded-lg p-6 text-center cursor-pointer
+                        transition-colors min-h-[240px] flex flex-col items-center justify-center
+                        ${isDragging 
+                          ? "border-primary bg-primary/10" 
+                          : "border-border hover:border-border hover:bg-muted/30"
+                        }
+                      `}
                     >
-                      <Upload className="mr-1.5 size-3.5" />
-                      本地上传
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={uploadType === "link" ? "default" : "outline"}
-                      onClick={() => setUploadType("link")}
-                      className="h-9"
-                    >
-                      <Link2 className="mr-1.5 size-3.5" />
-                      公共链接匹配
-                    </Button>
-                  </div>
+                      <Folder className={`h-12 w-12 mx-auto mb-3 ${isDragging ? "text-primary" : "text-muted-foreground/80"}`} />
+                      <p className="text-sm text-muted-foreground mb-2">
+                        点击或拖拽文件夹到此区域上传
+                      </p>
+                      <p className="text-xs text-muted-foreground/80">
+                        将保留文件夹结构
+                      </p>
+                    </div>
 
-                  {uploadType === "local" && (
-                    <div className="space-y-3">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement> & {
-                          webkitdirectory?: string
-                        })}
-                        multiple
-                        className="hidden"
-                        onChange={handleFolderInputChange}
-                      />
-
-                      <div
-                        onClick={handleClick}
-                        onDragEnter={handleDragEnter}
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onDrop={handleDrop}
-                        className={`console-dropzone ${isDragging ? "console-dropzone-active" : ""}`}
-                      >
-                        <Folder className={`mb-3 size-12 ${isDragging ? "text-[#155db8]" : "text-[#8b95a6]"}`} />
-                        <p className="mb-2 text-[13px] text-[#4f5b6f]">点击或拖拽文件夹到此区域上传</p>
-                        <p className="text-xs text-[#8b95a6]">将保留文件夹结构</p>
-                      </div>
-
-                      {selectedFiles.length > 0 && (
-                        <div className="space-y-2 py-2">
-                          <p className="text-[13px] font-medium text-[#697386]">
-                            已选择文件夹 ({getFolders().length})
-                          </p>
-                          <div className="max-h-48 space-y-2 overflow-y-auto">
-                            {getFolders().map((folder, index) => (
-                              <div
-                                key={`${folder.path}-${index}`}
-                                className="flex items-center justify-between rounded-[4px] border border-[#e6eaf0] bg-[#fbfcfe] p-3"
-                              >
-                                <div className="flex min-w-0 flex-1 items-center gap-3">
-                                  <Folder className="size-5 shrink-0 text-[#155db8]" />
-                                  <div className="min-w-0 flex-1">
-                                    <p className="truncate text-[13px] text-[#171c26]">{folder.path}</p>
-                                    <p className="text-xs text-[#697386]">
-                                      {folder.fileCount} 个文件 · {formatFileSize(folder.totalSize)}
-                                    </p>
-                                  </div>
+                    {/* 已选择的文件夹列表 */}
+                    {selectedFiles.length > 0 && (
+                      <div className="space-y-2 py-3">
+                        <p className="text-sm text-muted-foreground font-medium">
+                          已选择文件夹 ({getFolders().length})
+                        </p>
+                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                          {getFolders().map((folder, index) => (
+                            <div
+                              key={`${folder.path}-${index}`}
+                              className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border border-border"
+                            >
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <Folder className="h-5 w-5 text-primary shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm text-foreground truncate">
+                                    {folder.path}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {folder.fileCount} 个文件 · {formatFileSize(folder.totalSize)}
+                                  </p>
                                 </div>
                               </div>
-                            ))}
-                          </div>
+                            </div>
+                          ))}
                         </div>
-                      )}
-                    </div>
-                  )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                  {uploadType === "link" && (
-                    <div className="space-y-2">
-                      <Input
-                        type="url"
-                        placeholder="请输入公共链接地址"
-                        value={publicLink}
-                        onChange={(e) => setPublicLink(e.target.value)}
-                      />
-                      <FieldDescription className="text-xs text-[#697386]">
-                        请输入可公开访问的模型文件链接
-                      </FieldDescription>
-                    </div>
-                  )}
-                </div>
-              </Field>
-            </FieldGroup>
-          </CardContent>
-        </Card>
+                {/* 公共链接匹配区域 */}
+                {uploadType === "link" && (
+                  <div className="space-y-2">
+                    <Input
+                      type="url"
+                      placeholder="请输入公共链接地址"
+                      value={publicLink}
+                      onChange={(e) => setPublicLink(e.target.value)}
+                    />
+                    <FieldDescription>
+                      请输入可公开访问的模型文件链接
+                    </FieldDescription>
+                  </div>
+                )}
+              </div>
+            </Field>
+          </FieldGroup>
+        </CardContent>
+      </Card>
 
-        <div className="console-actionbar justify-end">
-          <div className="flex justify-end gap-3 md:ml-auto">
-            <Button type="button" variant="outline" onClick={handleCancel} className="h-8 px-4">
+      {/* 底部确认区域 */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <label className="flex items-center gap-2 cursor-pointer">
+          </label>
+
+          <div className="flex items-center gap-6 fixed right-10 bottom-10">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancel}
+              className="px-6"
+            >
               取消
             </Button>
             <Button
               type="button"
               onClick={handleConfirm}
               disabled={isUploading}
-              className="h-8 px-4 disabled:cursor-not-allowed disabled:opacity-50"
+              className="px-6 bg-chart-3 hover:bg-chart-3/90 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? "上传中..." : "确认"}
             </Button>
@@ -546,19 +556,19 @@ export default function ModelUploadPage() {
       {/* 上传进度弹窗 */}
       {showProgressDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-96 max-w-[90vw] rounded-[6px] border border-[#e6eaf0] bg-white p-6 shadow-xl">
+          <div className="bg-white rounded-lg shadow-xl p-6 w-96 max-w-[90vw]">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-[15px] font-semibold text-[#171c26]">上传进度</h3>
+                <h3 className="text-lg font-semibold">上传进度</h3>
                 {uploadProgress === 100 && (
-                  <div className="text-sm text-[#2f9e44]">完成</div>
+                  <div className="text-chart-2 text-sm">✓ 完成</div>
                 )}
               </div>
               
               {/* 进度条 */}
               <div className="space-y-2">
                 <ProgressBar value={uploadProgress} aria-label="上传进度" />
-                <div className="flex justify-between text-[13px] text-[#697386]">
+                <div className="flex justify-between text-sm text-muted-foreground">
                   <span>{uploadProgress}%</span>
                   <span>{uploadedCount} / {selectedFiles.length} 个文件</span>
                 </div>
@@ -566,14 +576,14 @@ export default function ModelUploadPage() {
               
               {/* 当前上传的文件 */}
               {currentFile && (
-                <div className="truncate text-[13px] text-[#697386]">
+                <div className="text-sm text-muted-foreground truncate">
                   正在上传: {currentFile}
                 </div>
               )}
               
               {/* 上传完成提示 */}
               {uploadProgress === 100 && (
-                <div className="text-center text-[13px] text-[#697386]">
+                <div className="text-center text-sm text-muted-foreground">
                   所有文件上传完成
                 </div>
               )}

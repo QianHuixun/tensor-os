@@ -16,7 +16,7 @@ function getGiteaEndpointValue(): string {
 // 注意：baseURL 会在请求拦截器中动态设置，因为环境变量可能在运行时才可用
 export const api = axios.create({
     baseURL: "", // 初始为空，在拦截器中设置
-    timeout: 300000, // 增加到60秒，文件上传可能需要更长时间
+    timeout: 60000, // 增加到60秒，文件上传可能需要更长时间
     headers: {
         "Content-Type": "application/json",
     }

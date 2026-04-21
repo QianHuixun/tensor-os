@@ -16,13 +16,6 @@ type S3MiniClient = {
   deleteObject: (key: string) => Promise<boolean>;
 };
 
-type S3MiniConstructor = new (options: {
-  endpoint: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  region: string;
-}) => S3MiniClient;
-
 type EnvMap = Record<string, string>;
 
 let parsedEnvCache: EnvMap | null = null;
@@ -74,7 +67,7 @@ function getStorageEnv() {
 async function createClient(): Promise<S3MiniClient> {
   const { endpoint, bucketName, accessKeyId, secretAccessKey, region } = getStorageEnv();
   const endpointWithBucket = `${endpoint.replace(/\/$/, "")}/${bucketName}`;
-  const s3miniModule = (await import("s3mini")) as unknown as { default: S3MiniConstructor };
+  const s3miniModule = (await import("s3mini")) as { default: new (options: Record<string, string>) => S3MiniClient };
 
   return new s3miniModule.default({
     endpoint: endpointWithBucket,

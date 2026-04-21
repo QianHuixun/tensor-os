@@ -24,8 +24,6 @@ export interface Model {
       htmlUrl: string
       cloneUrl: string
   }
-  fineTuningTaskId?: string
-  metadata?: Record<string, unknown>
   }
 
 export interface FileNode {

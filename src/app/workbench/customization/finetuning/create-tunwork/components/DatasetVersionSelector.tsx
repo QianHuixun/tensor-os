@@ -120,29 +120,29 @@ export function DatasetVersionSelector({
         onClick={() => setIsOpen((prev) => !prev)}
       />
       {isOpen && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-full rounded-[6px] border border-[#e6eaf0] bg-white shadow-lg">
-          <div className="flex items-center gap-2 border-b border-[#e6eaf0] px-3 py-2">
-            <Search className="size-4 flex-shrink-0 text-[#8b95a6]" />
+        <div className="absolute left-0 top-full mt-1 z-20 w-full rounded-md border bg-white shadow-lg">
+          <div className="flex items-center gap-2 border-b px-3 py-2">
+            <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
             <input
               type="text"
               placeholder="搜索数据集"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="flex-1 bg-transparent text-[13px] text-[#273142] outline-none placeholder:text-[#8b95a6]"
+              className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
           <div className="flex" style={{ minHeight: "180px", maxHeight: "260px" }}>
-            <div className="w-1/2 overflow-y-auto border-r border-[#e6eaf0]">
+            <div className="w-1/2 overflow-y-auto border-r">
               {filteredDatasets.length === 0 ? (
-                <div className="px-4 py-3 text-[13px] text-[#697386]">暂无数据集</div>
+                <div className="px-4 py-3 text-sm text-muted-foreground">暂无数据集</div>
               ) : (
                 filteredDatasets.map((dataset) => (
                   <div
                     key={dataset.id}
                     onMouseEnter={() => setHoveredDatasetId(dataset.id)}
                     className={[
-                      "flex cursor-pointer items-center gap-2 px-3 py-2 transition-colors hover:bg-[#eef4ff]",
-                      hoveredDatasetId === dataset.id ? "bg-[#eef4ff]" : "",
+                      "flex cursor-pointer items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/30",
+                      hoveredDatasetId === dataset.id ? "bg-muted/20" : "",
                     ].join(" ")}
                   >
                     <input
@@ -155,24 +155,24 @@ export function DatasetVersionSelector({
                       }}
                       onChange={() => toggleDataset(dataset)}
                       onClick={(event) => event.stopPropagation()}
-                      className="size-4 flex-shrink-0 accent-[#155db8]"
+                      className="h-4 w-4 flex-shrink-0 accent-primary"
                     />
-                    <span className="flex-1 truncate text-[13px] text-[#4f5b6f]">{dataset.name}</span>
-                    <ChevronRight className="size-3 flex-shrink-0 text-[#8b95a6]" />
+                    <span className="flex-1 truncate text-sm">{dataset.name}</span>
+                    <ChevronRight className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
                   </div>
                 ))
               )}
             </div>
             <div className="w-1/2 overflow-y-auto">
               {hoveredDatasetId === null ? (
-                <div className="px-4 py-3 text-xs text-[#697386]">悬停数据集查看版本</div>
+                <div className="px-4 py-3 text-xs text-muted-foreground">悬停数据集查看版本</div>
               ) : displayVersions.length === 0 ? (
-                <div className="px-4 py-3 text-[13px] text-[#697386]">暂无版本</div>
+                <div className="px-4 py-3 text-sm text-muted-foreground">暂无版本</div>
               ) : (
                 displayVersions.map((version) => (
                   <div
                     key={version.version}
-                    className="flex cursor-pointer items-center gap-2 px-3 py-2 transition-colors hover:bg-[#eef4ff]"
+                    className="flex cursor-pointer items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/30"
                     onClick={() =>
                       toggleVersion(version.datasetId, hoveredDataset?.name ?? "", version.version)
                     }
@@ -181,9 +181,9 @@ export function DatasetVersionSelector({
                       type="checkbox"
                       checked={isVersionSelected(version.datasetId, version.version)}
                       onChange={() => {}}
-                      className="size-4 flex-shrink-0 accent-[#155db8]"
+                      className="h-4 w-4 flex-shrink-0 accent-primary"
                     />
-                    <span className="text-[13px] text-[#4f5b6f]">
+                    <span className="text-sm">
                       {version.version}
                       {hoveredDataset?.dataVolume != null
                         ? ` (数据量: ${hoveredDataset.dataVolume})`
